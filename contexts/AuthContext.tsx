@@ -35,7 +35,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // 1. Initialize State from LocalStorage SAFELY
   const [currentUser, setCurrentUser] = useState<User | null>(() => safeJsonParse<User | null>('currentUser', null));
 
-  const [users, setUsers] = useState<User[]>(() => safeJsonParse<User[]>('app_users', MOCK_USERS));
+  const [users, setUsers] = useState<User[]>(() => {
+      const saved = safeJsonParse<User[]>('app_users', MOCK_USERS);
+      return Array.isArray(saved) && saved.length > 0 ? saved : MOCK_USERS;
+  });
 
   // 2. Real-time Sync with Firebase
   useEffect(() => {
@@ -50,25 +53,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 console.log("☁️ Context: Setting up Real-time Sync...");
                 
                 unsubscribe = onSnapshot(collection(db, "users"), (snapshot) => {
-                    const remoteUsers = snapshot.docs.map(d => d.data() as User);
+                    const remoteUsers = snapshot.docs.map(d => ({ ...d.data(), id: d.id } as User));
+                    if (remoteUsers.length === 0) return; // Keep existing / fallback users if server or cache is empty
                     
                     // Update State immediately for Real-time UI
                     setUsers(remoteUsers);
 
                     // Non-blocking storage update to prevent UI freeze
                     setTimeout(() => {
-                        localStorage.setItem('app_users', JSON.stringify(remoteUsers));
+                        try { localStorage.setItem('app_users', JSON.stringify(remoteUsers)); } catch {}
                     }, 0);
 
                     // Sync current user if data changed
                     if (currentUser) {
                         const updatedSelf = remoteUsers.find(u => u.id === currentUser.id);
-                        // Simple check to avoid loop, checking specific fields or just ID/Role/Name could be lighter
-                        // but for single user object, JSON stringify is acceptable compared to full list
                         if (updatedSelf && JSON.stringify(updatedSelf) !== JSON.stringify(currentUser)) {
                             setCurrentUser(updatedSelf);
                             setTimeout(() => {
-                                localStorage.setItem('currentUser', JSON.stringify(updatedSelf));
+                                try { localStorage.setItem('currentUser', JSON.stringify(updatedSelf)); } catch {}
                             }, 0);
                         }
                     }

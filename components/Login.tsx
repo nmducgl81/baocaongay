@@ -11,7 +11,12 @@ export const Login: React.FC = () => {
 
   // Find user avatar if username matches
   const matchedUser = useMemo(() => {
-      return users.find(u => u.username.toLowerCase() === username.trim().toLowerCase());
+      const clean = username.trim().toLowerCase();
+      if (!clean) return undefined;
+      return users.find(u =>
+        (u.username || '').trim().toLowerCase() === clean ||
+        (u.dsaCode || '').trim().toLowerCase() === clean
+      );
   }, [username, users]);
 
   const handleSubmit = async (e: React.FormEvent) => {

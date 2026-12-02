@@ -7,11 +7,15 @@ export const authService = {
       setTimeout(() => {
         // Find user in the dynamic list passed from App state
         // Case insensitive and trim whitespace
-        const cleanUsername = username.trim();
-        const user = users.find(u => u.username === cleanUsername);
+        const cleanUsername = (username || '').trim().toLowerCase();
+        const cleanPassword = (password || '').trim();
+        const user = users.find(u =>
+          (u.username || '').trim().toLowerCase() === cleanUsername ||
+          (u.dsaCode || '').trim().toLowerCase() === cleanUsername
+        );
         
-        // Simple password check (Mock logic: all passwords are '123')
-        if (user && password === '123') {
+        // Simple password check (Default password: '123')
+        if (user && cleanPassword === '123') {
             resolve(user);
         } else {
             resolve(null);
