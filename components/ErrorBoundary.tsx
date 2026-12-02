@@ -29,7 +29,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
   private handleHardReset = () => {
     if (window.confirm('Thao tác này sẽ xóa toàn bộ dữ liệu lưu trên máy để sửa lỗi. Bạn có chắc chắn không?')) {
-        localStorage.clear();
+        try { localStorage.clear(); } catch {}
         window.location.reload();
     }
   };

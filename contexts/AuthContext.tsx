@@ -1,9 +1,9 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { User } from '../types';
 import { MOCK_USERS } from '../services/mockData';
 import { authService } from '../services/authService';
 import { db, ensureAuth } from '../services/firebase';
-import { collection, getDocs, doc, setDoc, deleteDoc, writeBatch, onSnapshot } from 'firebase/firestore';
+import { collection, doc, setDoc, deleteDoc, writeBatch, onSnapshot } from 'firebase/firestore';
 
 interface AuthContextType {
   currentUser: User | null;
@@ -19,65 +19,80 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-// Helper for safe parsing
 const safeJsonParse = <T,>(key: string, fallback: T): T => {
     try {
         const item = localStorage.getItem(key);
         return item ? JSON.parse(item) : fallback;
     } catch (e) {
         console.warn(`Error parsing ${key} from localStorage, resetting.`, e);
-        localStorage.removeItem(key);
+        try { localStorage.removeItem(key); } catch {}
         return fallback;
     }
+};
+
+const safeSetItem = (key: string, value: unknown) => {
+    try {
+        localStorage.setItem(key, JSON.stringify(value));
+    } catch (e) {
+        console.warn(`Unable to write ${key} to localStorage:`, e);
+    }
+};
+
+const safeRemoveItem = (key: string) => {
+    try {
+        localStorage.removeItem(key);
+    } catch {}
 };
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   // 1. Initialize State from LocalStorage SAFELY
   const [currentUser, setCurrentUser] = useState<User | null>(() => safeJsonParse<User | null>('currentUser', null));
+  const currentUserRef = useRef<User | null>(currentUser);
+  currentUserRef.current = currentUser;
 
   const [users, setUsers] = useState<User[]>(() => {
       const saved = safeJsonParse<User[]>('app_users', MOCK_USERS);
       return Array.isArray(saved) && saved.length > 0 ? saved : MOCK_USERS;
   });
 
-  // 2. Real-time Sync with Firebase
+  // 2. Real-time Sync with Firebase (stable mount-only subscription)
   useEffect(() => {
-    let unsubscribe: () => void;
+    let isMounted = true;
+    let unsubscribe: (() => void) | undefined;
 
     const setupSync = async () => {
-        if (!db) return; // Offline fallback
+        if (!db) return;
 
         try {
             const authResult = await ensureAuth();
-            if (authResult.success) {
-                console.log("☁️ Context: Setting up Real-time Sync...");
+            if (!isMounted || !authResult.success) return;
+
+            console.log("☁️ Context: Setting up Real-time Sync...");
+            
+            unsubscribe = onSnapshot(collection(db, "users"), (snapshot) => {
+                if (!isMounted) return;
+                const remoteUsers = snapshot.docs.map(d => ({ ...d.data(), id: d.id } as User));
+                if (remoteUsers.length === 0) return; // Keep existing / fallback users if server or cache is empty
                 
-                unsubscribe = onSnapshot(collection(db, "users"), (snapshot) => {
-                    const remoteUsers = snapshot.docs.map(d => ({ ...d.data(), id: d.id } as User));
-                    if (remoteUsers.length === 0) return; // Keep existing / fallback users if server or cache is empty
-                    
-                    // Update State immediately for Real-time UI
-                    setUsers(remoteUsers);
+                setUsers(remoteUsers);
 
-                    // Non-blocking storage update to prevent UI freeze
-                    setTimeout(() => {
-                        try { localStorage.setItem('app_users', JSON.stringify(remoteUsers)); } catch {}
-                    }, 0);
+                setTimeout(() => {
+                    safeSetItem('app_users', remoteUsers);
+                }, 0);
 
-                    // Sync current user if data changed
-                    if (currentUser) {
-                        const updatedSelf = remoteUsers.find(u => u.id === currentUser.id);
-                        if (updatedSelf && JSON.stringify(updatedSelf) !== JSON.stringify(currentUser)) {
-                            setCurrentUser(updatedSelf);
-                            setTimeout(() => {
-                                try { localStorage.setItem('currentUser', JSON.stringify(updatedSelf)); } catch {}
-                            }, 0);
-                        }
+                const activeUser = currentUserRef.current;
+                if (activeUser) {
+                    const updatedSelf = remoteUsers.find(u => u.id === activeUser.id);
+                    if (updatedSelf && JSON.stringify(updatedSelf) !== JSON.stringify(activeUser)) {
+                        setCurrentUser(updatedSelf);
+                        setTimeout(() => {
+                            safeSetItem('currentUser', updatedSelf);
+                        }, 0);
                     }
-                }, (error) => {
-                    console.error("❌ Firestore Sync Error:", error);
-                });
-            }
+                }
+            }, (error) => {
+                console.error("❌ Firestore Sync Error:", error);
+            });
         } catch (e) {
             console.warn("AuthContext Sync Setup Error:", e);
         }
@@ -86,16 +101,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setupSync();
 
     return () => {
+        isMounted = false;
         if (unsubscribe) unsubscribe();
     };
-  }, [currentUser]); // Re-run if currentUser changes to ensure sync is active (though mostly stable)
+  }, []);
 
   // 3. Actions
   const login = async (username: string, password: string) => {
       const user = await authService.login(username, password, users);
       if (user) {
           setCurrentUser(user);
-          localStorage.setItem('currentUser', JSON.stringify(user));
+          safeSetItem('currentUser', user);
           return true;
       }
       return false;
@@ -103,13 +119,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const logout = () => {
       setCurrentUser(null);
-      localStorage.removeItem('currentUser');
+      safeRemoveItem('currentUser');
   };
 
   const sanitize = (obj: any) => JSON.parse(JSON.stringify(obj));
 
   const addUser = async (u: User | User[]) => {
       const list = Array.isArray(u) ? u : [u];
+      if (list.length === 0) return;
       
       // Optimistic update
       setUsers(prev => {
@@ -119,15 +136,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                   updated.push(newUser);
               }
           });
-          localStorage.setItem('app_users', JSON.stringify(updated));
+          safeSetItem('app_users', updated);
           return updated;
       });
       
       if (db) {
           try {
-              const batch = writeBatch(db);
-              list.forEach(item => batch.set(doc(db!, "users", item.id), sanitize(item)));
-              await batch.commit();
+              const authRes = await ensureAuth();
+              if (!authRes.success) return;
+              const chunkSize = 400;
+              for (let i = 0; i < list.length; i += chunkSize) {
+                  const chunk = list.slice(i, i + chunkSize);
+                  const batch = writeBatch(db);
+                  chunk.forEach(item => batch.set(doc(db!, "users", item.id), sanitize(item)));
+                  await batch.commit();
+              }
           } catch(e) { console.warn("Offline Add User Error", e); }
       }
   };
@@ -136,41 +159,61 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       // Optimistic update
       setUsers(prev => {
           const updated = prev.map(item => item.id === u.id ? u : item);
-          localStorage.setItem('app_users', JSON.stringify(updated));
+          safeSetItem('app_users', updated);
           return updated;
       });
 
-      if (currentUser?.id === u.id) {
+      if (currentUserRef.current?.id === u.id) {
           setCurrentUser(u);
-          localStorage.setItem('currentUser', JSON.stringify(u));
+          safeSetItem('currentUser', u);
       }
-      if (db) try { await setDoc(doc(db, "users", u.id), sanitize(u)); } catch(e) { console.warn("Offline Update User Error", e); }
+      if (db) {
+          try {
+              const authRes = await ensureAuth();
+              if (!authRes.success) return;
+              await setDoc(doc(db, "users", u.id), sanitize(u));
+          } catch(e) { console.warn("Offline Update User Error", e); }
+      }
   };
 
   const deleteUser = async (id: string) => {
       // Optimistic update
       setUsers(prev => {
           const updated = prev.filter(u => u.id !== id);
-          localStorage.setItem('app_users', JSON.stringify(updated));
-          return updated;
-      });
-
-      if (db) try { await deleteDoc(doc(db, "users", id)); } catch(e) { console.warn("Offline Delete User Error", e); }
-  };
-
-  const bulkDeleteUsers = async (ids: string[]) => {
-      // Optimistic update
-      setUsers(prev => {
-          const updated = prev.filter(u => !ids.includes(u.id));
-          localStorage.setItem('app_users', JSON.stringify(updated));
+          safeSetItem('app_users', updated);
           return updated;
       });
 
       if (db) {
           try {
-              const batch = writeBatch(db);
-              ids.forEach(id => batch.delete(doc(db!, "users", id)));
-              await batch.commit();
+              const authRes = await ensureAuth();
+              if (!authRes.success) return;
+              await deleteDoc(doc(db, "users", id));
+          } catch(e) { console.warn("Offline Delete User Error", e); }
+      }
+  };
+
+  const bulkDeleteUsers = async (ids: string[]) => {
+      if (ids.length === 0) return;
+
+      // Optimistic update
+      setUsers(prev => {
+          const updated = prev.filter(u => !ids.includes(u.id));
+          safeSetItem('app_users', updated);
+          return updated;
+      });
+
+      if (db) {
+          try {
+              const authRes = await ensureAuth();
+              if (!authRes.success) return;
+              const chunkSize = 400;
+              for (let i = 0; i < ids.length; i += chunkSize) {
+                  const chunk = ids.slice(i, i + chunkSize);
+                  const batch = writeBatch(db);
+                  chunk.forEach(id => batch.delete(doc(db!, "users", id)));
+                  await batch.commit();
+              }
           } catch(e) { console.warn("Offline Bulk Delete Error", e); }
       }
   };

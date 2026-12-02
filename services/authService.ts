@@ -36,12 +36,15 @@ export const authService = {
         return [currentUser.dsaCode || ''];
     }
 
-    // Recursive function to find all subordinates based on the current user list
+    // Recursive function to find all subordinates based on the current user list (cycle-safe)
+    const visited = new Set<string>([currentUser.id]);
     const getSubordinates = (managerId: string): User[] => {
-        const directReports = allUsers.filter(u => u.parentId === managerId);
-        let allSubordinates = [...directReports];
+        const directReports = allUsers.filter(u => u.parentId === managerId && !visited.has(u.id));
+        let allSubordinates: User[] = [];
         
         directReports.forEach(report => {
+            visited.add(report.id);
+            allSubordinates.push(report);
             if (report.role !== 'DSA') {
                 allSubordinates = [...allSubordinates, ...getSubordinates(report.id)];
             }

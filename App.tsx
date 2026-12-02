@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { SalesRecord, ViewMode, AppScreen } from './types';
 import { useAuth } from './contexts/AuthContext';
 import { useSalesData } from './hooks/useSalesData';
@@ -35,42 +35,71 @@ const MOTIVATIONAL_QUOTES = [
   "🏆 Người chiến thắng không bao giờ bỏ cuộc, người bỏ cuộc không bao giờ chiến thắng."
 ];
 
+const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+const isValidDateStr = (val: string) => DATE_REGEX.test(val);
+
+const safeGetLocal = (key: string): string | null => {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+};
+
+const safeSetLocal = (key: string, value: string) => {
+  try {
+    localStorage.setItem(key, value);
+  } catch {}
+};
+
 const App: React.FC = () => {
-  const { currentUser, users, login, logout, addUser, updateUser, deleteUser, bulkDeleteUsers, updateProfile } = useAuth();
+  const { currentUser, users, logout, addUser, updateUser, deleteUser, bulkDeleteUsers, updateProfile } = useAuth();
   
-  const [theme, setTheme] = useState<'light' | 'dark'>(() => (localStorage.getItem('app_theme') as 'light' | 'dark') || 'light');
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    const saved = safeGetLocal('app_theme');
+    return saved === 'dark' ? 'dark' : 'light';
+  });
   useEffect(() => {
     const root = window.document.documentElement;
     if (theme === 'dark') root.classList.add('dark'); else root.classList.remove('dark');
-    localStorage.setItem('app_theme', theme);
+    safeSetLocal('app_theme', theme);
   }, [theme]);
   const toggleTheme = () => setTheme(prev => prev === 'light' ? 'dark' : 'light');
 
-  const [viewMode, setViewMode] = useState<ViewMode>(() => (localStorage.getItem('viewMode') as ViewMode) || 'chart');
-  const [startDate, setStartDate] = useState<string>(() => {
-    const today = new Date();
-    return localStorage.getItem('startDate') || `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-01`;
+  const [viewMode, setViewMode] = useState<ViewMode>(() => {
+    const saved = safeGetLocal('viewMode');
+    return saved === 'table' || saved === 'chart' ? saved : 'chart';
   });
-  const [endDate, setEndDate] = useState<string>(() => localStorage.getItem('endDate') || new Date().toISOString().split('T')[0]);
-  const [statusFilter, setStatusFilter] = useState<string>(() => localStorage.getItem('statusFilter') || 'all');
+  const [startDate, setStartDate] = useState<string>(() => {
+    const saved = safeGetLocal('startDate');
+    if (saved && isValidDateStr(saved)) return saved;
+    const today = new Date();
+    return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-01`;
+  });
+  const [endDate, setEndDate] = useState<string>(() => {
+    const saved = safeGetLocal('endDate');
+    if (saved && isValidDateStr(saved)) return saved;
+    return new Date().toISOString().split('T')[0];
+  });
+  const [statusFilter, setStatusFilter] = useState<string>(() => safeGetLocal('statusFilter') || 'all');
   
   const [smFilter, setSmFilter] = useState<string>(() => {
-    const saved = localStorage.getItem('smFilter') || 'all';
+    const saved = safeGetLocal('smFilter') || 'all';
     if (currentUser?.role === 'SM') return currentUser.name;
     return saved;
   });
-  const [dssFilter, setDssFilter] = useState<string>(() => localStorage.getItem('dssFilter') || 'all');
+  const [dssFilter, setDssFilter] = useState<string>(() => safeGetLocal('dssFilter') || 'all');
 
   useEffect(() => {
     if (currentUser?.role === 'SM') setSmFilter(currentUser.name);
   }, [currentUser]);
 
-  useEffect(() => { localStorage.setItem('viewMode', viewMode); }, [viewMode]);
-  useEffect(() => { localStorage.setItem('startDate', startDate); }, [startDate]);
-  useEffect(() => { localStorage.setItem('endDate', endDate); }, [endDate]);
-  useEffect(() => { localStorage.setItem('statusFilter', statusFilter); }, [statusFilter]);
-  useEffect(() => { localStorage.setItem('smFilter', smFilter); }, [smFilter]);
-  useEffect(() => { localStorage.setItem('dssFilter', dssFilter); }, [dssFilter]);
+  useEffect(() => { safeSetLocal('viewMode', viewMode); }, [viewMode]);
+  useEffect(() => { if (isValidDateStr(startDate)) safeSetLocal('startDate', startDate); }, [startDate]);
+  useEffect(() => { if (isValidDateStr(endDate)) safeSetLocal('endDate', endDate); }, [endDate]);
+  useEffect(() => { safeSetLocal('statusFilter', statusFilter); }, [statusFilter]);
+  useEffect(() => { safeSetLocal('smFilter', smFilter); }, [smFilter]);
+  useEffect(() => { safeSetLocal('dssFilter', dssFilter); }, [dssFilter]);
 
   const { allData, isLoading, isOnline, refresh, saveRecord, deleteRecord, bulkDeleteRecords, importData } = useSalesData(startDate, endDate);
   const { filteredData, stats, dsaInfo, headcount, uniqueReportedCount } = useSalesFilter({
@@ -86,21 +115,59 @@ const App: React.FC = () => {
 
   const randomQuote = useMemo(() => MOTIVATIONAL_QUOTES[Math.floor(Math.random() * MOTIVATIONAL_QUOTES.length)], []);
 
-  const handleEditRecord = (record: SalesRecord) => { if (record.id.startsWith('virt-')) setEditingRecord(null); else setEditingRecord(record); setShowForm(true); };
-  const handleApproveRecord = (record: SalesRecord, isApproved: boolean) => { if (record.id.startsWith('virt-')) return; saveRecord({ ...record, approvalStatus: isApproved ? 'Approved' : 'Rejected' }); };
+  const handleEditRecord = (record: SalesRecord) => {
+    setEditingRecord(record || null);
+    setShowForm(true);
+  };
+  const handleApproveRecord = (record: SalesRecord, isApproved: boolean) => {
+    const rid = record?.id || '';
+    if (!rid || rid.startsWith('virt-') || rid.startsWith('group-')) return;
+    saveRecord({ ...record, approvalStatus: isApproved ? 'Approved' : 'Rejected' });
+  };
   const handleCreateNew = () => { setEditingRecord(null); setShowForm(true); };
   const handleSelectDSA = (dsaCode: string) => { setSelectedDSA(dsaCode); setCurrentScreen('detail'); };
-  const handleDateChange = (start: string, end: string) => { setStartDate(start); setEndDate(end); };
+  const handleDateChange = (start: string, end: string) => {
+    if (start && isValidDateStr(start)) setStartDate(start);
+    if (end && isValidDateStr(end)) setEndDate(end);
+  };
 
   const handleExportCSV = () => {
     if (filteredData.length === 0) { alert("Không có dữ liệu!"); return; }
-    const headers = ["ID", "DSA Code", "Họ Tên", "DSS", "SM", "Ngày", "Trạng Thái", "Duyệt", "App", "LOAN_PL", "LOAN XSTU", "Volume", "Banca"];
-    const csvRows = [headers.join(','), ...filteredData.map(r => [r.id, r.dsaCode, `"${r.name}"`, `"${r.dss}"`, `"${r.smName}"`, r.reportDate, r.status, r.approvalStatus, r.directApp, r.directLoan, r.directLoanXSTU || 0, r.directVolume, r.directBanca].join(','))];
+    const headers = [
+      "ID", "DSA Code", "Họ Tên", "DSS", "SM", "Ngày", "Trạng Thái", "Duyệt",
+      "APP", "LOAN", "Banca",
+      "CHĂM SÓC KH CŨ TRONG THÁNG", "ĐLK MỚI TRONG THÁNG", "CTV MỚI TRONG THÁNG", "SỐ PHIÊN LIVE TRONG THÁNG"
+    ];
+    const escapeCsv = (val: unknown) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+    const csvRows = [
+      headers.join(','),
+      ...filteredData.map(r => [
+        r.id || '',
+        r.dsaCode || '',
+        escapeCsv(r.name),
+        escapeCsv(r.dss),
+        escapeCsv(r.smName),
+        r.reportDate || '',
+        escapeCsv(r.status),
+        r.approvalStatus || '',
+        r.directApp || 0,
+        r.directLoan || 0,
+        r.directBanca || 0,
+        r.customerCare || 0,
+        r.marketActivity || 0,
+        r.newCtv || 0,
+        r.liveSessions || 0
+      ].join(','))
+    ];
     const blob = new Blob(["\uFEFF" + csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
+    link.href = url;
     link.download = `report_${startDate}.csv`;
+    document.body.appendChild(link);
     link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const setFilterToday = () => { const t = new Date().toISOString().split('T')[0]; setStartDate(t); setEndDate(t); };
@@ -109,22 +176,25 @@ const App: React.FC = () => {
 
   const { smOptions, dssOptions } = useMemo(() => {
     if (!currentUser) return { smOptions: [], dssOptions: [] };
-    let sms = users.filter(u => u.role === 'SM').sort((a,b) => a.name.localeCompare(b.name));
+    let sms = users.filter(u => u.role === 'SM').sort((a,b) => (a.name || '').localeCompare(b.name || ''));
     if (currentUser.role === 'SM') sms = sms.filter(s => s.id === currentUser.id);
-    let dsss = users.filter(u => u.role === 'DSS').sort((a,b) => a.name.localeCompare(b.name));
+    let dsss = users.filter(u => u.role === 'DSS').sort((a,b) => (a.name || '').localeCompare(b.name || ''));
     if (currentUser.role === 'SM') dsss = dsss.filter(d => d.parentId === currentUser.id);
     else if (currentUser.role === 'DSS') dsss = dsss.filter(d => d.id === currentUser.id);
     return { smOptions: sms, dssOptions: dsss };
   }, [users, currentUser]);
 
-  const notReportedCount = headcount - uniqueReportedCount;
+  const notReportedCount = Math.max(0, headcount - uniqueReportedCount);
   const isViewingToday = startDate === new Date().toISOString().split('T')[0] && endDate === startDate;
   
-  const diffDays = Math.ceil(Math.abs(new Date(endDate).getTime() - new Date(startDate).getTime()) / (86400000)) + 1;
+  const startMs = isValidDateStr(startDate) ? new Date(`${startDate}T00:00:00Z`).getTime() : NaN;
+  const endMs = isValidDateStr(endDate) ? new Date(`${endDate}T00:00:00Z`).getTime() : NaN;
+  const diffDays = Number.isFinite(startMs) && Number.isFinite(endMs)
+    ? Math.ceil(Math.abs(endMs - startMs) / 86400000) + 1
+    : 1;
   
-  // TỐI ƯU HIỂN THỊ PROAPP: Làm tròn lên 1 chữ số thập phân và hiển thị 2 dòng
   const rawProApp = stats.totalApps / Math.max(1, diffDays) / Math.max(1, headcount);
-  const proAppVal = (Math.ceil(rawProApp * 10) / 10).toFixed(1);
+  const proAppVal = (Math.ceil((Number.isFinite(rawProApp) ? rawProApp : 0) * 10) / 10).toFixed(1);
   const proAppDisplay = (
     <div className="flex flex-col leading-tight">
        <span className="text-gray-900 dark:text-white">{proAppVal}</span>
@@ -134,7 +204,7 @@ const App: React.FC = () => {
   
   const caseSize = (stats.totalLoans + stats.totalLoansFEOL) > 0 ? stats.totalVolume / (stats.totalLoans + stats.totalLoansFEOL) : 0;
   const bancaPct = stats.totalVolume > 0 ? ((stats.totalBanca / stats.totalVolume) * 100).toFixed(1) : '0';
-  const formatCompact = (v: number) => new Intl.NumberFormat('vi-VN', { notation: "compact", compactDisplay: "short" }).format(v);
+  const formatCompact = (v: number) => new Intl.NumberFormat('vi-VN', { notation: "compact", compactDisplay: "short" }).format(Number.isFinite(v) ? v : 0);
 
   if (!currentUser) return <Login />; 
 
@@ -158,7 +228,7 @@ const App: React.FC = () => {
           <div className="flex items-center space-x-1">
              <button onClick={() => setShowProfileModal(true)} className="flex items-center space-x-2 p-1 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 mr-1">
                 <div className="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-600 font-bold overflow-hidden">
-                    {currentUser.avatar ? <img src={currentUser.avatar} alt="" className="w-full h-full object-cover"/> : currentUser.name.charAt(0)}
+                    {currentUser.avatar ? <img src={currentUser.avatar} alt="" className="w-full h-full object-cover"/> : (currentUser.name || '?').charAt(0)}
                 </div>
              </button>
              <button onClick={() => setShowUserGuide(true)} className="p-2 rounded-lg text-emerald-600 hover:bg-emerald-50"><HelpCircle size={22}/></button>
@@ -183,10 +253,12 @@ const App: React.FC = () => {
                   <button 
                     onClick={() => {
                       if(window.confirm('CẢNH BÁO: Bạn có chắc muốn xóa bộ nhớ đệm và tải lại dữ liệu gốc từ Server?')) {
-                         localStorage.removeItem('sales_records');
-                         localStorage.removeItem('ts_sales');
-                         localStorage.removeItem('app_users');
-                         localStorage.removeItem('ts_users');
+                         try {
+                           localStorage.removeItem('sales_records');
+                           localStorage.removeItem('ts_sales');
+                           localStorage.removeItem('app_users');
+                           localStorage.removeItem('ts_users');
+                         } catch {}
                          window.location.reload();
                       }
                     }}
@@ -291,7 +363,6 @@ const App: React.FC = () => {
                </div>
                <div className="flex items-center gap-2">
                    <div className="bg-gray-100 dark:bg-gray-700 p-1 rounded-lg flex text-xs shadow-inner">
-                      {/* TỐI ƯU MÀU CHỮ NÚT CHUYỂN ĐỔI: Sử dụng text-slate-500/600 cho trạng thái không hoạt động để tăng tương phản */}
                       <button onClick={() => setViewMode('chart')} className={`px-4 py-2 rounded-md transition-all ${viewMode === 'chart' ? 'bg-white dark:bg-gray-600 shadow text-emerald-700 dark:text-emerald-300 font-bold' : 'text-slate-500 dark:text-slate-400 font-semibold hover:text-slate-700'}`}>Biểu đồ</button>
                       <button onClick={() => setViewMode('table')} className={`px-4 py-2 rounded-md transition-all ${viewMode === 'table' ? 'bg-white dark:bg-gray-600 shadow text-emerald-700 dark:text-emerald-300 font-bold' : 'text-slate-500 dark:text-slate-400 font-semibold hover:text-slate-700'}`}>Bảng</button>
                    </div>
@@ -301,7 +372,7 @@ const App: React.FC = () => {
             </div>
 
             {viewMode === 'chart' ? (
-               <DashboardCharts data={filteredData} globalData={allData.filter(r => r.reportDate >= startDate && r.reportDate <= endDate)} currentUser={currentUser} users={users} onDateChange={handleDateChange} startDate={startDate} endDate={endDate} />
+               <DashboardCharts data={filteredData} globalData={allData.filter(r => r && r.reportDate >= startDate && r.reportDate <= endDate)} currentUser={currentUser} users={users} onDateChange={handleDateChange} startDate={startDate} endDate={endDate} />
             ) : (
                <SalesTable data={filteredData} onRowClick={handleSelectDSA} onEdit={handleEditRecord} onApprove={handleApproveRecord} onDelete={deleteRecord} currentUser={currentUser} statusFilter={statusFilter} isLoading={isLoading} />
             )}

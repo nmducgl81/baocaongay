@@ -1,6 +1,6 @@
 import React from 'react';
 import { User } from '../types';
-import { X, HelpCircle, CheckCircle, AlertTriangle, User as UserIcon, Camera, MousePointerClick, ShieldCheck, Layers, Zap, Filter, Eye } from 'lucide-react';
+import { X, HelpCircle, CheckCircle, AlertTriangle, User as UserIcon, Upload, MousePointerClick, ShieldCheck, Layers, Zap, Filter, Eye } from 'lucide-react';
 
 interface UserGuideProps {
   currentUser: User;
@@ -109,7 +109,7 @@ export const UserGuide: React.FC<UserGuideProps> = ({ currentUser, onClose }) =>
                             <span className="font-bold text-orange-700 dark:text-orange-400 block mb-1">2. Doanh số thấp (Low Volume)</span>
                             <p className="text-gray-600 dark:text-gray-300">
                                 &rarr; Chuyển biểu đồ sang tab <b>"Hoạt động"</b>.<br/>
-                                &rarr; Kiểm tra: Nếu <i>Cuộc gọi/Tờ rơi</i> thấp &rArr; Yêu cầu tăng cường đi thị trường/gọi data.<br/>
+                                &rarr; Kiểm tra: Nếu <i>Chăm sóc KH cũ, ĐLK mới, CTV mới, Số phiên Live</i> thấp &rArr; Yêu cầu tăng cường triển khai hoạt động hàng ngày.<br/>
                                 &rarr; Kiểm tra: Nếu <i>Hoạt động cao</i> mà không có số &rArr; Cần training lại kỹ năng tư vấn (Skill issue).
                             </p>
                         </div>
@@ -166,10 +166,10 @@ export const UserGuide: React.FC<UserGuideProps> = ({ currentUser, onClose }) =>
                 </h3>
                 <ul className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
                      <li className="flex items-start">
-                        <Camera className="text-emerald-500 mr-2 flex-shrink-0 mt-0.5" size={18} />
+                        <Upload className="text-emerald-500 mr-2 flex-shrink-0 mt-0.5" size={18} />
                         <div>
                             <span className="font-bold text-gray-800 dark:text-gray-200">Đổi Avatar:</span>
-                            <p className="text-gray-500">Bấm vào tên bạn -&gt; Chọn biểu tượng Camera. Avatar đẹp giúp bạn nổi bật trên bảng xếp hạng thi đua.</p>
+                            <p className="text-gray-500">Bấm vào tên bạn -&gt; Chọn biểu tượng Tải ảnh lên. Avatar đẹp giúp bạn nổi bật trên bảng xếp hạng thi đua.</p>
                         </div>
                      </li>
                      <li className="flex items-start">

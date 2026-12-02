@@ -26,10 +26,10 @@ export const DataManagement: React.FC<DataManagementProps> = ({ allData, onBulkD
       cutoff.setDate(cutoff.getDate() - DAYS_THRESHOLD);
       const cutoffStr = cutoff.toISOString().split('T')[0];
 
-      const old = allData.filter(r => r.reportDate < cutoffStr);
+      const old = allData.filter(r => r && r.reportDate && r.reportDate < cutoffStr);
       return {
           oldRecords: old,
-          oldRecordIds: old.map(r => r.id),
+          oldRecordIds: old.map(r => r.id).filter(Boolean),
           cutoffDateStr: cutoffStr
       };
   }, [allData]);
@@ -45,13 +45,13 @@ export const DataManagement: React.FC<DataManagementProps> = ({ allData, onBulkD
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   // Handle Backup (Download CSV)
   const handleBackupCSV = () => {
     if (allData.length === 0) return;
     
-    // Get all keys from first object to make headers
     const headers = Object.keys(allData[0]);
     const csvRows = [
         headers.join(','), 
@@ -59,9 +59,9 @@ export const DataManagement: React.FC<DataManagementProps> = ({ allData, onBulkD
             return headers.map(fieldName => {
                 let val = (row as any)[fieldName];
                 if (typeof val === 'string') {
-                    val = `"${val.replace(/"/g, '""')}"`; // Escape quotes
+                    val = `"${val.replace(/"/g, '""')}"`;
                 }
-                return val;
+                return val ?? '';
             }).join(',');
         })
     ];
@@ -74,14 +74,21 @@ export const DataManagement: React.FC<DataManagementProps> = ({ allData, onBulkD
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const handleCleanup = async () => {
       if (oldRecordIds.length === 0) return;
       setCleanupStep('processing');
-      await onBulkDelete(oldRecordIds);
-      setDeletedCount(oldRecordIds.length);
-      setCleanupStep('done');
+      try {
+          await onBulkDelete(oldRecordIds);
+          setDeletedCount(oldRecordIds.length);
+          setCleanupStep('done');
+      } catch (e) {
+          console.error('Cleanup failed:', e);
+          alert('Có lỗi xảy ra khi dọn dẹp dữ liệu.');
+          setCleanupStep('info');
+      }
   };
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {

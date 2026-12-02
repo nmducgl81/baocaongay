@@ -1,19 +1,31 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { SalesRecord } from '../types';
 import { db, ensureAuth } from '../services/firebase';
-import { collection, getDocs, doc, setDoc, deleteDoc, query, where, writeBatch } from 'firebase/firestore';
+import { collection, getDocs, onSnapshot, doc, setDoc, deleteDoc, query, where, writeBatch } from 'firebase/firestore';
 import { generateMockData } from '../services/mockData';
 
-const SALES_CACHE_TTL = 5 * 60 * 1000; // 5 minutes
+const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+
+const isValidDateRange = (start: string, end: string) =>
+  DATE_REGEX.test(start) && DATE_REGEX.test(end) && start <= end;
+
+const safeSaveSalesCache = (records: SalesRecord[]) => {
+  try {
+    localStorage.setItem('sales_records', JSON.stringify(records));
+  } catch (e) {
+    console.warn("Unable to persist sales_records to localStorage:", e);
+  }
+};
 
 export const useSalesData = (startDate: string, endDate: string) => {
   const [allData, setAllData] = useState<SalesRecord[]>(() => {
     try {
         const saved = localStorage.getItem('sales_records');
-        return saved ? JSON.parse(saved) : [];
+        const parsed = saved ? JSON.parse(saved) : [];
+        return Array.isArray(parsed) ? parsed : [];
     } catch (e) {
         console.warn("Corrupted sales data in localStorage, resetting.", e);
-        localStorage.removeItem('sales_records');
+        try { localStorage.removeItem('sales_records'); } catch {}
         return [];
     }
   });
@@ -22,126 +34,188 @@ export const useSalesData = (startDate: string, endDate: string) => {
   const [isOnline, setIsOnline] = useState(true);
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
 
-  const fetchData = useCallback(async (force = false) => {
-    // Basic cache check
-    const now = Date.now();
-    const lastFetch = Number(localStorage.getItem('ts_sales') || 0);
-    
-    if (!force && now - lastFetch < SALES_CACHE_TTL && allData.length > 0) {
-        return; // Use cache
-    }
+  const mergeRangeData = useCallback((remoteSales: SalesRecord[]) => {
+    setAllData(prevData => {
+      const keptRecords = prevData.filter(r => !r.reportDate || r.reportDate < startDate || r.reportDate > endDate);
+      const merged = [...keptRecords, ...remoteSales];
+      merged.sort((a, b) => (b.reportDate || '').localeCompare(a.reportDate || ''));
+      safeSaveSalesCache(merged);
+      return merged;
+    });
+    try { localStorage.setItem('ts_sales', Date.now().toString()); } catch {}
+    setLastUpdated(new Date());
+  }, [startDate, endDate]);
+
+  // Real-time Firestore listener for current date range
+  useEffect(() => {
+    if (!isValidDateRange(startDate, endDate)) return;
 
     if (!db) {
-        if (allData.length === 0) setAllData(generateMockData());
+      setIsOnline(false);
+      setAllData(prev => (prev.length === 0 ? generateMockData() : prev));
+      return;
+    }
+
+    let isMounted = true;
+    let unsubscribe: (() => void) | undefined;
+
+    const subscribe = async () => {
+      setIsLoading(true);
+      try {
+        const authResult = await ensureAuth();
+        if (!isMounted) return;
+
+        if (!authResult.success) {
+          setIsOnline(false);
+          setAllData(prev => (prev.length === 0 ? generateMockData() : prev));
+          setIsLoading(false);
+          return;
+        }
+
+        setIsOnline(true);
+        const q = query(
+          collection(db, "sales_records"),
+          where("reportDate", ">=", startDate),
+          where("reportDate", "<=", endDate)
+        );
+
+        unsubscribe = onSnapshot(
+          q,
+          (snapshot) => {
+            if (!isMounted) return;
+            const remoteSales = snapshot.docs.map(d => ({ ...d.data(), id: d.id } as SalesRecord));
+            mergeRangeData(remoteSales);
+            setIsOnline(true);
+            setIsLoading(false);
+          },
+          (error) => {
+            if (!isMounted) return;
+            console.error("Sales Snapshot Sync Error", error);
+            setIsOnline(false);
+            setIsLoading(false);
+          }
+        );
+      } catch (error) {
+        if (!isMounted) return;
+        console.error("Sales Sync Setup Error", error);
         setIsOnline(false);
-        return;
+        setIsLoading(false);
+      }
+    };
+
+    subscribe();
+
+    return () => {
+      isMounted = false;
+      if (unsubscribe) unsubscribe();
+    };
+  }, [startDate, endDate, mergeRangeData]);
+
+  // Manual force-refresh from Firestore
+  const fetchData = useCallback(async () => {
+    if (!isValidDateRange(startDate, endDate)) return;
+
+    if (!db) {
+      setAllData(prev => (prev.length === 0 ? generateMockData() : prev));
+      setIsOnline(false);
+      return;
     }
 
     setIsLoading(true);
     try {
-        const authResult = await ensureAuth();
-        if (!authResult.success) {
-            setIsOnline(false);
-            if (allData.length === 0) setAllData(generateMockData());
-            setIsLoading(false);
-            return;
-        }
-
-        setIsOnline(true);
-        console.log("☁️ Hook: Fetching Sales Records...");
-        
-        // Fetch only range to save bandwidth
-        const q = query(
-            collection(db, "sales_records"), 
-            where("reportDate", ">=", startDate),
-            where("reportDate", "<=", endDate)
-        );
-        
-        const snapshot = await getDocs(q);
-        const remoteSales = snapshot.docs.map(doc => doc.data() as SalesRecord);
-
-        setAllData(prevData => {
-            // Merge Strategy: Keep local data outside range, replace data inside range
-            const keptRecords = prevData.filter(r => r.reportDate < startDate || r.reportDate > endDate);
-            const merged = [...keptRecords, ...remoteSales];
-            localStorage.setItem('sales_records', JSON.stringify(merged));
-            return merged;
-        });
-        
-        localStorage.setItem('ts_sales', now.toString());
-        setLastUpdated(new Date());
-
-    } catch (error) {
-        console.error("Sales Fetch Error", error);
+      const authResult = await ensureAuth();
+      if (!authResult.success) {
         setIsOnline(false);
+        setAllData(prev => (prev.length === 0 ? generateMockData() : prev));
+        return;
+      }
+
+      setIsOnline(true);
+      const q = query(
+        collection(db, "sales_records"),
+        where("reportDate", ">=", startDate),
+        where("reportDate", "<=", endDate)
+      );
+      const snapshot = await getDocs(q);
+      const remoteSales = snapshot.docs.map(d => ({ ...d.data(), id: d.id } as SalesRecord));
+      mergeRangeData(remoteSales);
+    } catch (error) {
+      console.error("Sales Fetch Error", error);
+      setIsOnline(false);
     } finally {
-        setIsLoading(false);
+      setIsLoading(false);
     }
-  }, [startDate, endDate]); // Re-create if dates change
+  }, [startDate, endDate, mergeRangeData]);
 
-  // Initial Fetch
-  useEffect(() => {
-      fetchData();
-  }, [fetchData]);
-
-  const sanitize = (obj: any) => JSON.parse(JSON.stringify(obj));
+  const sanitize = (obj: any) => {
+    const clean = JSON.parse(JSON.stringify(obj));
+    delete clean._childIds;
+    delete clean.missingDates;
+    delete clean.missingCount;
+    return clean;
+  };
 
   const saveRecord = async (record: SalesRecord) => {
+      const cleanRecord = sanitize(record) as SalesRecord;
       setAllData(prev => { 
-        const idx = prev.findIndex(r => r.id === record.id); 
+        const idx = prev.findIndex(r => r.id === cleanRecord.id); 
         let updated; 
-        if (idx !== -1) { updated = [...prev]; updated[idx] = record; } 
-        else { updated = [record, ...prev]; } 
-        localStorage.setItem('sales_records', JSON.stringify(updated)); 
+        if (idx !== -1) { updated = [...prev]; updated[idx] = cleanRecord; } 
+        else { updated = [cleanRecord, ...prev]; } 
+        safeSaveSalesCache(updated);
         return updated; 
       });
       setLastUpdated(new Date());
       
-      if (db && isOnline) {
+      if (db && cleanRecord.id && !cleanRecord.id.startsWith('virt-') && !cleanRecord.id.startsWith('group-')) {
           try {
-              await setDoc(doc(db, "sales_records", record.id), sanitize(record));
-          } catch (e) { console.warn("Save offline"); }
+              const authRes = await ensureAuth();
+              if (!authRes.success) return;
+              await setDoc(doc(db, "sales_records", cleanRecord.id), cleanRecord);
+              setIsOnline(true);
+          } catch (e) { console.warn("Save offline", e); }
       }
   };
 
   const deleteRecord = async (id: string) => {
-      if (id.startsWith('virt-')) return;
+      if (!id || id.startsWith('virt-') || id.startsWith('group-')) return;
       setAllData(prev => {
           const updated = prev.filter(r => r.id !== id);
-          localStorage.setItem('sales_records', JSON.stringify(updated));
+          safeSaveSalesCache(updated);
           return updated;
       });
-      if (db && isOnline) {
-          try { await deleteDoc(doc(db, "sales_records", id)); } catch(e) {}
+      if (db) {
+          try {
+              const authRes = await ensureAuth();
+              if (!authRes.success) return;
+              await deleteDoc(doc(db, "sales_records", id));
+          } catch(e) { console.warn("Delete offline", e); }
       }
   };
 
   const bulkDeleteRecords = async (ids: string[]) => {
-      if (ids.length === 0) return;
+      const validIds = ids.filter(id => id && !id.startsWith('virt-') && !id.startsWith('group-'));
+      if (validIds.length === 0) return;
       
-      // 1. Update State & LocalStorage
       setAllData(prev => {
-          const updated = prev.filter(r => !ids.includes(r.id));
-          localStorage.setItem('sales_records', JSON.stringify(updated));
+          const updated = prev.filter(r => !validIds.includes(r.id));
+          safeSaveSalesCache(updated);
           return updated;
       });
       setLastUpdated(new Date());
 
-      // 2. Update Firebase
-      if (db && isOnline) {
+      if (db) {
           try {
-              // Firebase batches are limited to 500 ops
+              const authRes = await ensureAuth();
+              if (!authRes.success) return;
               const chunkSize = 400; 
-              for (let i = 0; i < ids.length; i += chunkSize) {
-                  const chunk = ids.slice(i, i + chunkSize);
+              for (let i = 0; i < validIds.length; i += chunkSize) {
+                  const chunk = validIds.slice(i, i + chunkSize);
                   const batch = writeBatch(db);
                   chunk.forEach(id => {
-                      if (!id.startsWith('virt-')) {
-                          batch.delete(doc(db, "sales_records", id));
-                      }
+                      batch.delete(doc(db!, "sales_records", id));
                   });
                   await batch.commit();
-                  console.log(`Deleted batch ${i/chunkSize + 1}`);
               }
           } catch (e) {
               console.error("Bulk delete failed", e);
@@ -150,39 +224,35 @@ export const useSalesData = (startDate: string, endDate: string) => {
   };
 
   const importData = async (records: SalesRecord[]) => {
-    if (records.length === 0) return;
+    const validRecords = records
+      .filter(r => r && r.id && !r.id.startsWith('virt-') && !r.id.startsWith('group-'))
+      .map(r => sanitize(r) as SalesRecord);
+    if (validRecords.length === 0) return;
 
-    // 1. Merge locally (Upsert: Update if exists, Insert if new)
     setAllData(prev => {
-        // Explicitly type the Map to ensure proper type inference for values
         const recordMap = new Map<string, SalesRecord>();
         prev.forEach(r => recordMap.set(r.id, r));
-        records.forEach(r => recordMap.set(r.id, r));
+        validRecords.forEach(r => recordMap.set(r.id, r));
 
         const merged = Array.from(recordMap.values());
-        
-        // Sort by date desc (optional but good for display)
-        merged.sort((a, b) => new Date(b.reportDate).getTime() - new Date(a.reportDate).getTime());
-        
-        localStorage.setItem('sales_records', JSON.stringify(merged));
+        merged.sort((a, b) => (b.reportDate || '').localeCompare(a.reportDate || ''));
+        safeSaveSalesCache(merged);
         return merged;
     });
     setLastUpdated(new Date());
 
-    // 2. Batch Update Firebase
-    if (db && isOnline) {
+    if (db) {
         try {
+            const authRes = await ensureAuth();
+            if (!authRes.success) return;
             const chunkSize = 400; 
-            for (let i = 0; i < records.length; i += chunkSize) {
-                const chunk = records.slice(i, i + chunkSize);
+            for (let i = 0; i < validRecords.length; i += chunkSize) {
+                const chunk = validRecords.slice(i, i + chunkSize);
                 const batch = writeBatch(db);
                 chunk.forEach(record => {
-                    if (!record.id.startsWith('virt-')) {
-                        batch.set(doc(db!, "sales_records", record.id), sanitize(record));
-                    }
+                    batch.set(doc(db!, "sales_records", record.id), record);
                 });
                 await batch.commit();
-                console.log(`Imported batch ${i/chunkSize + 1}`);
             }
         } catch (e) {
             console.error("Import to Firebase failed", e);
@@ -196,7 +266,7 @@ export const useSalesData = (startDate: string, endDate: string) => {
       isLoading,
       isOnline,
       lastUpdated,
-      refresh: () => fetchData(true),
+      refresh: fetchData,
       saveRecord,
       deleteRecord,
       bulkDeleteRecords,

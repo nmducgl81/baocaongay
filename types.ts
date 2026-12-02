@@ -22,15 +22,15 @@ export interface SalesRecord {
   status: 'Đã báo cáo' | 'Chưa báo cáo';
   approvalStatus: 'Approved' | 'Pending' | 'Rejected'; // New field for approval workflow
   proofImage?: string; // Base64 string of the uploaded image
-  appSur: number; // Changed to Number for counting/calculation
+  appSur?: number; // Legacy field (hidden from UI)
 
   // Red Section: Direct Sales
-  directApp: number;
-  directLoan: number; // Will be labeled as LOAN_PL
-  directLoanXSTU: number; // New field: LOAN XSTU
-  directAppCRC: number; // New: Credit Card App
-  directLoanCRC: number; // New: Credit Card Loan (Issued)
-  directVolume: number;
+  directApp: number; // APP
+  directLoan: number; // LOAN
+  directLoanXSTU?: number; // Legacy field (hidden from UI)
+  directAppCRC: number; // Credit Card App
+  directLoanCRC: number; // Credit Card Loan (Issued)
+  directVolume: number; // Legacy field (hidden from table/form, kept for KPI compatibility)
   directBanca: number;
   directRol: string; // e.g., "0.0%"
   
@@ -43,16 +43,18 @@ export interface SalesRecord {
   onlineApp: number;
   onlineVolume: number;
 
-  // Orange Section: Activity (Updated to match target columns)
-  customerCare: number; // Chăm sóc KH
-  postSocial: number; // Đăng bài tìm KH
-  marketActivity: number; // Hoạt động thị trường
-  ctvCare: number; // Gọi/nhắn CTV cũ
-  newCtv: number; // Tuyển & trao đổi CTV mới
-  adsCost?: number; // Số tiền Quảng cáo
-  liveSessions?: number; // Số phiên Live
-  videoPosts?: number; // Số bài đăng Video
-  communityMembers?: number; // Số lượng TV C.Đồng
+  // Orange Section: Activity (4 active monthly columns)
+  customerCare: number; // CHĂM SÓC KH CŨ TRONG THÁNG
+  marketActivity: number; // ĐLK MỚI TRONG THÁNG
+  newCtv: number; // CTV MỚI TRONG THÁNG
+  liveSessions?: number; // SỐ PHIÊN LIVE TRONG THÁNG
+
+  // Legacy optional activity fields kept for Firestore backward compatibility
+  postSocial?: number;
+  ctvCare?: number;
+  adsCost?: number;
+  videoPosts?: number;
+  communityMembers?: number;
 }
 
 export interface DashboardStats {

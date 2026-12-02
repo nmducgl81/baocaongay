@@ -48,6 +48,8 @@ try {
 
 export { db, auth };
 
+let pendingAuthPromise: Promise<{ success: boolean; error?: string }> | null = null;
+
 // Trả về object chứa trạng thái và mã lỗi
 export const ensureAuth = async (): Promise<{ success: boolean; error?: string }> => {
   if (!auth) return { success: false, error: 'no-auth-instance' };
@@ -57,26 +59,36 @@ export const ensureAuth = async (): Promise<{ success: boolean; error?: string }
       return { success: true };
   }
 
-  try {
-    // Đăng nhập ẩn danh để có quyền đọc/ghi database
-    await signInAnonymously(auth);
-    console.log("✅ Firebase Auth: Signed in anonymously");
-    return { success: true };
-  } catch (error: any) {
-    // Xử lý các lỗi quota hoặc config
-    const errorCode = error.code;
-    
-    if (errorCode === 'auth/configuration-not-found' || errorCode === 'auth/operation-not-allowed') {
-       console.warn(`⚠️ Firebase Config Error (${errorCode}): Switching to Offline Mode.`);
-    } else if (errorCode === 'resource-exhausted') {
-       console.warn(`⚠️ Firebase Quota Exceeded: Switching to Offline Mode.`);
-    } else if (errorCode === 'auth/network-request-failed') {
-       console.warn(`⚠️ Firebase Connection Failed: App will run in Offline Mode.`);
-    } else {
-       console.error("❌ Firebase Auth Error:", errorCode, error.message);
-    }
-    
-    // Trả về false để App chuyển sang dùng LocalStorage
-    return { success: false, error: errorCode };
+  if (pendingAuthPromise) {
+      return pendingAuthPromise;
   }
+
+  pendingAuthPromise = (async () => {
+    try {
+      // Đăng nhập ẩn danh để có quyền đọc/ghi database
+      await signInAnonymously(auth!);
+      console.log("✅ Firebase Auth: Signed in anonymously");
+      return { success: true };
+    } catch (error: any) {
+      // Xử lý các lỗi quota hoặc config
+      const errorCode = error?.code;
+      
+      if (errorCode === 'auth/configuration-not-found' || errorCode === 'auth/operation-not-allowed') {
+         console.warn(`⚠️ Firebase Config Error (${errorCode}): Switching to Offline Mode.`);
+      } else if (errorCode === 'resource-exhausted') {
+         console.warn(`⚠️ Firebase Quota Exceeded: Switching to Offline Mode.`);
+      } else if (errorCode === 'auth/network-request-failed') {
+         console.warn(`⚠️ Firebase Connection Failed: App will run in Offline Mode.`);
+      } else {
+         console.error("❌ Firebase Auth Error:", errorCode, error?.message);
+      }
+      
+      // Trả về false để App chuyển sang dùng LocalStorage
+      return { success: false, error: errorCode };
+    } finally {
+      pendingAuthPromise = null;
+    }
+  })();
+
+  return pendingAuthPromise;
 };

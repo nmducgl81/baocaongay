@@ -17,33 +17,40 @@ export const LoanCalculator: React.FC<LoanCalculatorProps> = ({ currentUser, onC
 
   // Format currency with dots (VN style: 10.000.000)
   const formatNumber = (val: number) => {
-    return new Intl.NumberFormat('vi-VN').format(Math.round(val));
+    const safeVal = Number.isFinite(val) ? val : 0;
+    return new Intl.NumberFormat('vi-VN').format(Math.round(safeVal));
   };
 
   const formatCurrency = (val: number) => {
     return `${formatNumber(val)} ₫`;
   };
 
-  // Calculate Logic
-  const monthlyRate = rate / 100 / 12;
+  // Calculate Logic (safe against 0 / negative / NaN)
+  const safeAmount = Math.max(0, Number.isFinite(amount) ? amount : 0);
+  const safeTerm = Math.max(1, Number.isFinite(term) ? term : 1);
+  const safeRate = Math.max(0, Number.isFinite(rate) ? rate : 0);
+
+  const monthlyRate = safeRate / 100 / 12;
   let monthlyPayment = 0;
   let totalInterest = 0;
   let totalPayment = 0;
 
   if (calculationType === 'flat') {
-    // Flat Rate
-    const totalInt = amount * (rate / 100) * (term / 12);
+    const totalInt = safeAmount * (safeRate / 100) * (safeTerm / 12);
     totalInterest = totalInt;
-    totalPayment = amount + totalInterest;
-    monthlyPayment = totalPayment / term;
+    totalPayment = safeAmount + totalInterest;
+    monthlyPayment = totalPayment / safeTerm;
   } else {
-    // Reducing Balance
     if (monthlyRate > 0) {
-        monthlyPayment = (amount * monthlyRate * Math.pow(1 + monthlyRate, term)) / (Math.pow(1 + monthlyRate, term) - 1);
-        totalPayment = monthlyPayment * term;
-        totalInterest = totalPayment - amount;
+        const factor = Math.pow(1 + monthlyRate, safeTerm);
+        const denom = factor - 1;
+        monthlyPayment = denom > 0 ? (safeAmount * monthlyRate * factor) / denom : safeAmount / safeTerm;
+        totalPayment = monthlyPayment * safeTerm;
+        totalInterest = totalPayment - safeAmount;
     } else {
-        monthlyPayment = amount / term;
+        monthlyPayment = safeAmount / safeTerm;
+        totalPayment = safeAmount;
+        totalInterest = 0;
     }
   }
 

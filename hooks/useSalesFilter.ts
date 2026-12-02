@@ -13,13 +13,21 @@ interface FilterProps {
     dssFilter: string;
 }
 
+const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+
+const parseUtcDate = (dateStr: string): Date | null => {
+    if (!DATE_REGEX.test(dateStr)) return null;
+    const d = new Date(`${dateStr}T00:00:00Z`);
+    return Number.isNaN(d.getTime()) ? null : d;
+};
+
 export const useSalesFilter = ({ 
     allData, users, currentUser, startDate, endDate, statusFilter, smFilter, dssFilter 
 }: FilterProps) => {
 
     // 1. Hierarchy & Permissions Map
     const hierarchyInfo = useMemo(() => {
-        if (!currentUser) return { visibleIds: [], hierarchyMap: new Map() };
+        if (!currentUser) return { visibleIds: [], hierarchyMap: new Map<string, { dss: string; sm: string }>() };
         
         const visibleIds = authService.getVisibleDSAIds(currentUser, users);
         const hierarchyMap = new Map<string, { dss: string, sm: string }>();
@@ -52,6 +60,7 @@ export const useSalesFilter = ({
         const { visibleIds, hierarchyMap } = hierarchyInfo;
 
         let actualRecords = allData.filter(record => 
+            record &&
             visibleIds.includes(record.dsaCode) && 
             record.reportDate >= startDate && 
             record.reportDate <= endDate
@@ -76,15 +85,16 @@ export const useSalesFilter = ({
         if (statusFilter === 'Đã báo cáo') return actualRecords.filter(r => r.status === 'Đã báo cáo');
         if (statusFilter === 'Pending') return actualRecords.filter(r => r.approvalStatus === 'Pending');
 
-        const dayDiff = (new Date(endDate).getTime() - new Date(startDate).getTime()) / (1000 * 3600 * 24);
+        const startDt = parseUtcDate(startDate);
+        const endDt = parseUtcDate(endDate);
+        const dayDiff = startDt && endDt ? (endDt.getTime() - startDt.getTime()) / (1000 * 3600 * 24) : -1;
         let virtualRecords: SalesRecord[] = [];
 
-        if (dayDiff <= 31) {
+        if (startDt && endDt && dayDiff >= 0 && dayDiff <= 31) {
             const dsaUsersInScope = users.filter(u => u.role === 'DSA' && visibleIds.includes(u.dsaCode || ''));
             const existingMap = new Set(actualRecords.map(r => `${r.dsaCode}_${r.reportDate}`));
             
-            const dt = new Date(startDate);
-            const endDt = new Date(endDate);
+            const dt = new Date(startDt.getTime());
             
             while (dt <= endDt) {
                 const dateStr = dt.toISOString().split('T')[0];
@@ -106,26 +116,22 @@ export const useSalesFilter = ({
                                 reportDate: dateStr,
                                 status: 'Chưa báo cáo',
                                 approvalStatus: 'Approved',
-                                directApp: 0, directLoan: 0, directLoanXSTU: 0, directAppCRC: 0, directLoanCRC: 0, 
+                                directApp: 0, directLoan: 0, directAppCRC: 0, directLoanCRC: 0, 
                                 directAppFEOL: 0, directLoanFEOL: 0, directVolumeFEOL: 0, 
                                 directVolume: 0, directBanca: 0, directRol: '0.0%', 
-                                appSur: 0,
                                 onlineApp: 0, onlineVolume: 0, 
-                                customerCare: 0, postSocial: 0, marketActivity: 0,
-                                ctvCare: 0, newCtv: 0,
-                                adsCost: 0, liveSessions: 0, videoPosts: 0,
-                                communityMembers: 0
+                                customerCare: 0, marketActivity: 0, newCtv: 0, liveSessions: 0
                             });
                         }
                     }
                 });
-                dt.setDate(dt.getDate() + 1);
+                dt.setUTCDate(dt.getUTCDate() + 1);
             }
         }
 
         if (statusFilter === 'Chưa báo cáo') return virtualRecords;
 
-        const realReports = actualRecords.filter(r => r.status === 'Đã báo cáo' || r.status.startsWith('Ngày'));
+        const realReports = actualRecords.filter(r => r.status === 'Đã báo cáo' || (r.status || '').startsWith('Ngày'));
         return [...realReports, ...virtualRecords];
 
     }, [allData, currentUser, startDate, endDate, statusFilter, smFilter, dssFilter, users, hierarchyInfo]);
@@ -135,15 +141,15 @@ export const useSalesFilter = ({
         return filteredData.reduce((acc, curr) => ({ 
             totalRecords: acc.totalRecords + 1, 
             reportedCount: curr.status === 'Đã báo cáo' ? acc.reportedCount + 1 : acc.reportedCount, 
-            totalVolume: acc.totalVolume + curr.directVolume + (curr.directVolumeFEOL || 0), 
-            totalDirectVolume: acc.totalDirectVolume + curr.directVolume, 
-            // CẬP NHẬT: Tổng App bao gồm cả Trực tiếp và FEOL
-            totalApps: acc.totalApps + curr.directApp + (curr.directAppFEOL || 0), 
-            totalLoans: acc.totalLoans + curr.directLoan, 
+            totalVolume: acc.totalVolume + (curr.directVolume || 0) + (curr.directVolumeFEOL || 0), 
+            totalDirectVolume: acc.totalDirectVolume + (curr.directVolume || 0), 
+            // Tổng App bao gồm cả Trực tiếp và FEOL
+            totalApps: acc.totalApps + (curr.directApp || 0) + (curr.directAppFEOL || 0), 
+            totalLoans: acc.totalLoans + (curr.directLoan || 0), 
             totalLoanXSTU: acc.totalLoanXSTU + (curr.directLoanXSTU || 0),
             totalLoansFEOL: acc.totalLoansFEOL + (curr.directLoanFEOL || 0), 
             totalLoanCRC: acc.totalLoanCRC + (curr.directLoanCRC || 0), 
-            totalBanca: acc.totalBanca + curr.directBanca 
+            totalBanca: acc.totalBanca + (curr.directBanca || 0) 
         }), { totalRecords: 0, reportedCount: 0, totalVolume: 0, totalDirectVolume: 0, totalApps: 0, totalLoans: 0, totalLoanXSTU: 0, totalLoansFEOL: 0, totalLoanCRC: 0, totalBanca: 0 });
     }, [filteredData]);
 
@@ -158,7 +164,7 @@ export const useSalesFilter = ({
         allData.filter(r => r.reportDate >= startDate && r.reportDate <= endDate)
                .forEach(r => {
                    if (volumeMap.has(r.dsaCode)) {
-                       volumeMap.set(r.dsaCode, volumeMap.get(r.dsaCode)! + r.directVolume + (r.directVolumeFEOL || 0));
+                       volumeMap.set(r.dsaCode, (volumeMap.get(r.dsaCode) || 0) + (r.directVolume || 0) + (r.directVolumeFEOL || 0));
                    }
                });
         

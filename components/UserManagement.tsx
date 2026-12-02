@@ -3,7 +3,7 @@ import { User } from '../types';
 import { 
   Trash2, UserPlus, Save, X, Upload, Download, FileSpreadsheet, 
   Pencil, RefreshCw, CheckCircle, Settings, 
-  CheckSquare, Square, Users, Shield, Search, FileUp, Plus, Camera,
+  CheckSquare, Square, Users, Shield, Search, FileUp, Plus,
   Wand2, GripVertical, AlertTriangle, Briefcase, User as UserIcon, Filter
 } from 'lucide-react';
 
@@ -120,7 +120,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({ users, currentUs
             candidates = [currentUser];
         }
     }
-    return candidates.sort((a, b) => a.name.localeCompare(b.name));
+    return candidates.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
   };
 
   const availableParents = useMemo(() => getAvailableParents(formData.role), [scopedUsers, formData.role, currentUser]);
@@ -167,14 +167,14 @@ export const UserManagement: React.FC<UserManagementProps> = ({ users, currentUs
       const term = searchTerm.toLowerCase();
       const managerTerm = filterManager.toLowerCase();
       return scopedUsers.filter(u => {
-        const matchesText = u.name.toLowerCase().includes(term) || 
-                            u.username.toLowerCase().includes(term) ||
+        const matchesText = (u.name || '').toLowerCase().includes(term) || 
+                            (u.username || '').toLowerCase().includes(term) ||
                             (u.dsaCode && u.dsaCode.toLowerCase().includes(term));
         const matchesRole = filterRole === 'ALL' || u.role === filterRole;
         let matchesManager = true;
         if (managerTerm) {
             const manager = users.find(parent => parent.id === u.parentId); 
-            matchesManager = manager ? manager.name.toLowerCase().includes(managerTerm) : false;
+            matchesManager = manager ? (manager.name || '').toLowerCase().includes(managerTerm) : false;
         }
         return matchesText && matchesRole && matchesManager;
       });
@@ -226,6 +226,14 @@ export const UserManagement: React.FC<UserManagementProps> = ({ users, currentUs
     document.removeEventListener('mouseup', handleResizeEnd);
     document.body.style.cursor = 'default';
   };
+
+  useEffect(() => {
+    return () => {
+      document.removeEventListener('mousemove', handleResizeMove);
+      document.removeEventListener('mouseup', handleResizeEnd);
+      document.body.style.cursor = 'default';
+    };
+  }, []);
 
   const cleanUser = (user: any): User => {
     const cleaned: any = {};
@@ -289,6 +297,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({ users, currentUs
         alert("Lỗi khi xử lý ảnh. Vui lòng thử ảnh khác.");
       } finally {
         setIsProcessingImage(false);
+        if (avatarInputRef.current) avatarInputRef.current.value = '';
       }
     }
   };
@@ -472,6 +481,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({ users, currentUs
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -796,7 +806,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({ users, currentUs
                                 <img src={u.avatar} alt={u.name} className="w-10 h-10 rounded-full object-cover border border-emerald-100 dark:border-emerald-800" />
                               ) : (
                                 <div className="w-10 h-10 rounded-full bg-emerald-100 dark:bg-emerald-900/50 flex items-center justify-center text-emerald-600 dark:text-emerald-400 font-bold text-xs">
-                                  {u.name.charAt(0)}
+                                  {(u.name || '?').charAt(0)}
                                 </div>
                               )}
                            </td>
@@ -910,7 +920,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({ users, currentUs
                                    <img src={avatarPreview} alt="Preview" className="w-24 h-24 rounded-full object-cover border-4 border-white dark:border-gray-700 shadow-md" />
                                 ) : (
                                    <div className="w-24 h-24 rounded-full bg-gray-100 dark:bg-gray-700 flex items-center justify-center text-gray-400 border-2 border-dashed border-gray-300 dark:border-gray-600">
-                                      {isProcessingImage ? <RefreshCw className="animate-spin" /> : <Camera size={32} />}
+                                      {isProcessingImage ? <RefreshCw className="animate-spin" /> : <Upload size={32} />}
                                    </div>
                                 )}
                                 <div className="absolute inset-0 bg-black/40 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity text-white text-xs font-bold">

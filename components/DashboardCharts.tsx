@@ -1,13 +1,12 @@
-
 import React, { useState, useMemo } from 'react';
 import { SalesRecord, User } from '../types';
 import { Award, BarChart, Users, Map, User as UserIcon, PieChart, AlignLeft, BarChart2, LayoutGrid, LineChart } from 'lucide-react';
 
 interface DashboardChartsProps {
-  data: SalesRecord[]; // Local filtered data for performance view
-  globalData: SalesRecord[]; // Global date-filtered data for Leaderboard view
+  data: SalesRecord[];
+  globalData: SalesRecord[];
   currentUser: User;
-  users?: User[]; // Full user list to fetch avatars and calculate Headcount
+  users?: User[];
   onDateChange: (start: string, end: string) => void;
   startDate: string;
   endDate: string;
@@ -26,16 +25,15 @@ interface RankingItem {
   volume: number;
   banca: number;
   crc: number;
-  headcount: number; // Distinct DSA count from HR List
+  headcount: number;
 }
 
-const DashboardChartsComponent: React.FC<DashboardChartsProps> = ({ data, globalData, currentUser, users = [], onDateChange, startDate, endDate }) => {
+const DashboardChartsComponent: React.FC<DashboardChartsProps> = ({ data, globalData, currentUser, users = [] }) => {
   const [activeTab, setActiveTab] = useState<TabType>('financial');
   const [viewType, setViewType] = useState<ViewType>('chart');
   const [chartType, setChartType] = useState<ChartType>('bar');
   const [rankingScope, setRankingScope] = useState<RankingScope>('dsa');
 
-  // Determine grouping key based on user role for the CHART
   const groupKey = useMemo(() => {
     switch (currentUser.role) {
       case 'DSA': return 'reportDate'; 
@@ -58,14 +56,14 @@ const DashboardChartsComponent: React.FC<DashboardChartsProps> = ({ data, global
     }
   }, [currentUser.role]);
 
-  // --- CHART DATA AGGREGATION ---
   const chartData = useMemo(() => {
     const processData = data.length > 3000 ? data.slice(0, 3000) : data;
 
     const grouped = processData.reduce((acc, curr) => {
+      if (!curr) return acc;
       const rawKey = (curr as any)[groupKey];
       if (!rawKey || rawKey === 'N/A' || (typeof rawKey === 'string' && rawKey.trim() === '')) return acc;
-      const key = rawKey;
+      const key = String(rawKey);
 
       if (!acc[key]) {
         acc[key] = {
@@ -76,14 +74,9 @@ const DashboardChartsComponent: React.FC<DashboardChartsProps> = ({ data, global
           appCRC: 0,
           loanCRC: 0,
           customerCare: 0,
-          postSocial: 0,
           marketActivity: 0,
-          ctvCare: 0,
           newCtv: 0,
-          communityMembers: 0,
-          adsCost: 0,
-          liveSessions: 0,
-          videoPosts: 0
+          liveSessions: 0
         };
       }
       
@@ -93,30 +86,24 @@ const DashboardChartsComponent: React.FC<DashboardChartsProps> = ({ data, global
       acc[key].appCRC += (curr.directAppCRC || 0);
       acc[key].loanCRC += (curr.directLoanCRC || 0);
       acc[key].customerCare += (curr.customerCare || 0);
-      acc[key].postSocial += (curr.postSocial || 0);
       acc[key].marketActivity += (curr.marketActivity || 0);
-      acc[key].ctvCare += (curr.ctvCare || 0);
       acc[key].newCtv += (curr.newCtv || 0);
-      acc[key].communityMembers += (curr.communityMembers || 0);
-      acc[key].adsCost += (curr.adsCost || 0);
       acc[key].liveSessions += (curr.liveSessions || 0);
-      acc[key].videoPosts += (curr.videoPosts || 0);
       return acc;
     }, {} as Record<string, any>);
 
     const sorted = Object.values(grouped).sort((a: any, b: any) => {
-      if (groupKey === 'reportDate') return a.key.localeCompare(b.key); 
+      if (groupKey === 'reportDate') return String(a.key || '').localeCompare(String(b.key || '')); 
       if (activeTab === 'financial') return b.totalVolume - a.totalVolume;
       if (activeTab === 'apps') return (b.appPL + b.loanCRC) - (a.appPL + a.loanCRC);
-      const aActivity = a.customerCare + a.ctvCare + a.postSocial + a.marketActivity + a.newCtv + (a.communityMembers || 0) + (a.adsCost || 0) + (a.liveSessions || 0) + (a.videoPosts || 0);
-      const bActivity = b.customerCare + b.ctvCare + b.postSocial + b.marketActivity + b.newCtv + (b.communityMembers || 0) + (b.adsCost || 0) + (b.liveSessions || 0) + (b.videoPosts || 0);
+      const aActivity = (a.customerCare || 0) + (a.marketActivity || 0) + (a.newCtv || 0) + (a.liveSessions || 0);
+      const bActivity = (b.customerCare || 0) + (b.marketActivity || 0) + (b.newCtv || 0) + (b.liveSessions || 0);
       return bActivity - aActivity;
     });
 
     return sorted.length > 50 ? sorted.slice(0, 50) : sorted;
   }, [data, groupKey, activeTab]);
 
-  // --- RANKING DATA LOGIC ---
   const headcountMap = useMemo(() => {
       const counts: Record<string, number> = {};
       if (rankingScope === 'dsa') return counts;
@@ -158,6 +145,7 @@ const DashboardChartsComponent: React.FC<DashboardChartsProps> = ({ data, global
     }
 
     const grouped = globalData.reduce((acc, curr) => {
+        if (!curr) return acc;
         const key = (curr as any)[groupBy];
         if (!key || key === 'N/A') return acc;
         const displayName = (curr as any)[nameKey] || key;
@@ -165,8 +153,8 @@ const DashboardChartsComponent: React.FC<DashboardChartsProps> = ({ data, global
             acc[key] = {
                 id: key,
                 name: displayName, 
-                dss: curr.dss,
-                sm: curr.smName,
+                dss: curr.dss || '',
+                sm: curr.smName || '',
                 volume: 0,
                 banca: 0,
                 crc: 0, 
@@ -176,7 +164,7 @@ const DashboardChartsComponent: React.FC<DashboardChartsProps> = ({ data, global
         acc[key].volume += (curr.directVolume || 0) + (curr.directVolumeFEOL || 0);
         acc[key].banca += (curr.directBanca || 0);
         acc[key].crc += (curr.directLoanCRC || 0);
-        acc[key].dsaSet.add(curr.dsaCode); 
+        if (curr.dsaCode) acc[key].dsaSet.add(curr.dsaCode); 
         return acc;
     }, {} as Record<string, any>);
 
@@ -199,24 +187,25 @@ const DashboardChartsComponent: React.FC<DashboardChartsProps> = ({ data, global
   const maxValue = useMemo(() => {
     if (viewType === 'chart') {
         return Math.max(...chartData.map((d: any) => {
-          if (chartType === 'combo') return d.totalVolume; 
-          if (activeTab === 'financial') return Math.max(d.totalVolume, d.totalBanca);
-          if (activeTab === 'apps') return Math.max(d.appPL, d.appCRC, d.loanCRC);
+          if (chartType === 'combo') return d.totalVolume || 0; 
+          if (activeTab === 'financial') return Math.max(d.totalVolume || 0, d.totalBanca || 0);
+          if (activeTab === 'apps') return Math.max(d.appPL || 0, d.appCRC || 0, d.loanCRC || 0);
           return Math.max(
-            (d.customerCare || 0) + (d.ctvCare || 0),
-            (d.postSocial || 0),
-            (d.marketActivity || 0)
+            d.customerCare || 0,
+            d.marketActivity || 0,
+            d.newCtv || 0,
+            d.liveSessions || 0
           ); 
         }), 1);
     }
     return 1;
   }, [chartData, activeTab, viewType, chartType]);
 
-  const maxAppValue = useMemo(() => chartType === 'combo' ? Math.max(...chartData.map((d: any) => d.appPL), 1) : 1, [chartData, chartType]);
-  const formatValue = (val: number) => new Intl.NumberFormat('vi-VN', { notation: "compact", compactDisplay: "short" }).format(val);
+  const maxAppValue = useMemo(() => chartType === 'combo' ? Math.max(...chartData.map((d: any) => d.appPL || 0), 1) : 1, [chartData, chartType]);
+  const formatValue = (val: number) => new Intl.NumberFormat('vi-VN', { notation: "compact", compactDisplay: "short" }).format(Number.isFinite(val) ? val : 0);
 
   const renderRankingColumn = (title: string, items: RankingItem[], metricKey: 'volume' | 'banca' | 'crc', colorTheme: 'yellow' | 'blue' | 'red') => {
-      const maxVal = Math.max(...items.map(i => i[metricKey]), 1);
+      const maxVal = Math.max(...items.map(i => i[metricKey] || 0), 1);
       
       const themeStyles = {
           yellow: { header: 'text-yellow-700 bg-yellow-50 border-yellow-200 dark:bg-yellow-900/30 dark:text-yellow-300 dark:border-yellow-800', bar: 'bg-yellow-400', text: 'text-yellow-700 dark:text-yellow-400' },
@@ -237,8 +226,8 @@ const DashboardChartsComponent: React.FC<DashboardChartsProps> = ({ data, global
                    ) : (
                        items.map((item, idx) => {
                            const isTop1 = idx === 0;
-                           const rawValue = item[metricKey];
-                           const widthPercent = (rawValue / maxVal) * 100;
+                           const rawValue = item[metricKey] || 0;
+                           const widthPercent = Math.min(100, (rawValue / maxVal) * 100);
                            
                            let avatar = null;
                            if (rankingScope === 'dsa') {
@@ -251,7 +240,7 @@ const DashboardChartsComponent: React.FC<DashboardChartsProps> = ({ data, global
                            }
 
                            return (
-                               <div key={idx} className="flex items-center gap-2 mb-1.5 last:mb-0 p-1.5 hover:bg-gray-50 dark:hover:bg-gray-700/50 rounded-lg transition-colors border-b border-gray-50 dark:border-gray-700 last:border-0">
+                               <div key={item.id || idx} className="flex items-center gap-2 mb-1.5 last:mb-0 p-1.5 hover:bg-gray-50 dark:hover:bg-gray-700/50 rounded-lg transition-colors border-b border-gray-50 dark:border-gray-700 last:border-0">
                                    <div className={`w-5 h-5 flex items-center justify-center rounded-full text-[10px] font-bold flex-shrink-0 ${isTop1 ? 'bg-yellow-400 text-yellow-900 shadow-sm' : 'bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300'}`}>
                                        {idx + 1}
                                    </div>
@@ -260,7 +249,7 @@ const DashboardChartsComponent: React.FC<DashboardChartsProps> = ({ data, global
                                            <img src={avatar} alt="" className="w-full h-full object-cover"/> 
                                        ) : (
                                            <div className={`w-full h-full flex items-center justify-center text-sm font-bold ${rankingScope !== 'dsa' ? 'bg-indigo-100 text-indigo-600 dark:bg-indigo-900/50 dark:text-indigo-300' : 'bg-gray-100 text-gray-400 dark:bg-gray-600 dark:text-gray-300'}`}>
-                                               {rankingScope === 'dss' ? 'TM' : rankingScope === 'sm' ? 'KV' : item.name.charAt(0)}
+                                               {rankingScope === 'dss' ? 'TM' : rankingScope === 'sm' ? 'KV' : (item.name || '?').charAt(0)}
                                            </div>
                                        )}
                                    </div>
@@ -268,15 +257,11 @@ const DashboardChartsComponent: React.FC<DashboardChartsProps> = ({ data, global
                                        <div className="flex justify-between items-center text-xs mb-0.5">
                                            <div className="min-w-0 truncate pr-1">
                                               <span className={`font-bold block truncate text-xs ${isTop1 ? 'text-gray-900 dark:text-gray-100' : 'text-gray-700 dark:text-gray-300'}`}>{item.name}</span>
-                                              
-                                              {/* UPDATE: Change DSS color for DSA ranking */}
                                               {rankingScope === 'dsa' && item.dss && (
                                                 <span className="text-[10px] font-medium text-indigo-600 dark:text-indigo-400 block truncate">
                                                   DSS: {item.dss}
                                                 </span>
                                               )}
-                                              
-                                              {/* UPDATE: Add SM name below DSS for Team ranking */}
                                               {rankingScope === 'dss' && item.sm && (
                                                 <span className="text-[10px] font-medium text-indigo-600 dark:text-indigo-400 block truncate">
                                                   SM: {item.sm}
@@ -303,27 +288,35 @@ const DashboardChartsComponent: React.FC<DashboardChartsProps> = ({ data, global
   const renderColumnChart = () => (
     <div className="h-full flex items-end space-x-8 md:space-x-12 min-w-max px-4 pt-10 pb-2">
         {chartData.map((item: any) => {
-            const care = (item.customerCare || 0) + (item.ctvCare || 0);
-            const online = (item.postSocial || 0);
-            const market = (item.marketActivity || 0);
+            const care = item.customerCare || 0;
+            const dlk = item.marketActivity || 0;
+            const ctv = item.newCtv || 0;
+            const live = item.liveSessions || 0;
             
             return (
             <div key={item.key} className="flex flex-col items-center group relative min-w-[60px]">
                 <div className="flex items-end space-x-1 h-[300px] relative">
-                    <div className={`w-8 md:w-10 rounded-t-lg transition-all duration-500 relative shadow-sm ${activeTab === 'financial' ? 'bg-emerald-500' : activeTab === 'apps' ? 'bg-indigo-500' : 'bg-emerald-500'}`} style={{ height: `${Math.max(((activeTab === 'financial' ? item.totalVolume : activeTab === 'apps' ? item.appPL : care) / maxValue) * 100, 2)}%` }}>
+                    <div className={`w-7 md:w-9 rounded-t-lg transition-all duration-500 relative shadow-sm ${activeTab === 'financial' ? 'bg-emerald-500' : activeTab === 'apps' ? 'bg-indigo-500' : 'bg-emerald-500'}`} style={{ height: `${Math.max(((activeTab === 'financial' ? item.totalVolume : activeTab === 'apps' ? item.appPL : care) / maxValue) * 100, 2)}%` }}>
                         <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 text-[10px] md:text-xs font-bold text-gray-700 dark:text-gray-200 whitespace-nowrap z-20">
                             {formatValue(activeTab === 'financial' ? item.totalVolume : activeTab === 'apps' ? item.appPL : care)}
                         </div>
                     </div>
-                    <div className={`w-8 md:w-10 rounded-t-lg transition-all duration-500 relative shadow-sm ${activeTab === 'financial' ? 'bg-blue-500' : activeTab === 'apps' ? 'bg-rose-500' : 'bg-blue-500'}`} style={{ height: `${Math.max(((activeTab === 'financial' ? item.totalBanca : activeTab === 'apps' ? item.appCRC : online) / maxValue) * 100, 2)}%` }}>
+                    <div className={`w-7 md:w-9 rounded-t-lg transition-all duration-500 relative shadow-sm ${activeTab === 'financial' ? 'bg-blue-500' : activeTab === 'apps' ? 'bg-rose-500' : 'bg-blue-500'}`} style={{ height: `${Math.max(((activeTab === 'financial' ? item.totalBanca : activeTab === 'apps' ? item.appCRC : dlk) / maxValue) * 100, 2)}%` }}>
                         <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 text-[10px] md:text-xs font-bold text-gray-700 dark:text-gray-200 whitespace-nowrap z-20">
-                            {formatValue(activeTab === 'financial' ? item.totalBanca : activeTab === 'apps' ? item.appCRC : online)}
+                            {formatValue(activeTab === 'financial' ? item.totalBanca : activeTab === 'apps' ? item.appCRC : dlk)}
                         </div>
                     </div>
                     {(activeTab === 'apps' || activeTab === 'activity') && (
-                        <div className={`w-8 md:w-10 rounded-t-lg transition-all duration-500 relative shadow-sm ${activeTab === 'apps' ? 'bg-emerald-500' : 'bg-orange-500'}`} style={{ height: `${Math.max(((activeTab === 'apps' ? item.loanCRC : market) / maxValue) * 100, 2)}%` }}>
+                        <div className={`w-7 md:w-9 rounded-t-lg transition-all duration-500 relative shadow-sm ${activeTab === 'apps' ? 'bg-emerald-500' : 'bg-orange-500'}`} style={{ height: `${Math.max(((activeTab === 'apps' ? item.loanCRC : ctv) / maxValue) * 100, 2)}%` }}>
                             <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 text-[10px] md:text-xs font-bold text-gray-700 dark:text-gray-200 whitespace-nowrap z-20">
-                                {formatValue(activeTab === 'apps' ? item.loanCRC : market)}
+                                {formatValue(activeTab === 'apps' ? item.loanCRC : ctv)}
+                            </div>
+                        </div>
+                    )}
+                    {activeTab === 'activity' && (
+                        <div className="w-7 md:w-9 rounded-t-lg transition-all duration-500 relative shadow-sm bg-purple-500" style={{ height: `${Math.max((live / maxValue) * 100, 2)}%` }}>
+                            <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 text-[10px] md:text-xs font-bold text-gray-700 dark:text-gray-200 whitespace-nowrap z-20">
+                                {formatValue(live)}
                             </div>
                         </div>
                     )}
@@ -338,40 +331,55 @@ const DashboardChartsComponent: React.FC<DashboardChartsProps> = ({ data, global
     <div className="flex flex-col space-y-4 w-full h-full overflow-y-auto px-2">
         {chartData.map((item: any) => (
             <div key={item.key} className="flex items-start w-full border-b border-gray-50 dark:border-gray-700 pb-3 last:border-0">
-                <div className="w-32 text-xs font-bold text-gray-700 dark:text-gray-300 truncate mr-3 text-right pt-1" title={item.key}>{item.key}</div>
+                <div className="w-32 shrink-0 text-xs font-bold text-gray-700 dark:text-gray-300 truncate mr-3 text-right pt-1" title={item.key}>{item.key}</div>
                 {activeTab !== 'activity' ? (
-                  <div className="flex-1 flex flex-col space-y-1.5">
-                      <div className="flex items-center">
-                          <div className={`h-5 rounded-r-md transition-all duration-500 ${activeTab === 'financial' ? 'bg-emerald-500' : 'bg-indigo-500'}`} style={{ width: `${Math.max(((activeTab === 'financial' ? item.totalVolume : item.appPL) / maxValue) * 100, 2)}%` }}></div>
-                          <span className="ml-2 text-xs font-bold text-gray-600 dark:text-gray-400">{formatValue(activeTab === 'financial' ? item.totalVolume : item.appPL)}</span>
+                  <div className="flex-1 min-w-0 flex flex-col space-y-1.5">
+                      <div className="flex items-center gap-2">
+                          <div className="flex-1 min-w-0">
+                              <div className={`h-5 rounded-r-md transition-all duration-500 ${activeTab === 'financial' ? 'bg-emerald-500' : 'bg-indigo-500'}`} style={{ width: `${Math.max(((activeTab === 'financial' ? item.totalVolume : item.appPL) / maxValue) * 100, 2)}%` }}></div>
+                          </div>
+                          <span className="w-16 shrink-0 text-xs font-bold text-gray-600 dark:text-gray-400 text-right">{formatValue(activeTab === 'financial' ? item.totalVolume : item.appPL)}</span>
                       </div>
-                      <div className="flex items-center">
-                          <div className={`h-5 rounded-r-md transition-all duration-500 ${activeTab === 'financial' ? 'bg-blue-500' : 'bg-rose-500'}`} style={{ width: `${Math.max(((activeTab === 'financial' ? item.totalBanca : item.appCRC) / maxValue) * 100, 2)}%` }}></div>
-                          <span className="ml-2 text-xs font-bold text-gray-600 dark:text-gray-400">{formatValue(activeTab === 'financial' ? item.totalBanca : item.appCRC)}</span>
+                      <div className="flex items-center gap-2">
+                          <div className="flex-1 min-w-0">
+                              <div className={`h-5 rounded-r-md transition-all duration-500 ${activeTab === 'financial' ? 'bg-blue-500' : 'bg-rose-500'}`} style={{ width: `${Math.max(((activeTab === 'financial' ? item.totalBanca : item.appCRC) / maxValue) * 100, 2)}%` }}></div>
+                          </div>
+                          <span className="w-16 shrink-0 text-xs font-bold text-gray-600 dark:text-gray-400 text-right">{formatValue(activeTab === 'financial' ? item.totalBanca : item.appCRC)}</span>
                       </div>
                       {activeTab === 'apps' && (
-                          <div className="flex items-center">
-                              <div className="h-5 rounded-r-md transition-all duration-500 bg-emerald-500" style={{ width: `${Math.max((item.loanCRC / maxValue) * 100, 2)}%` }}></div>
-                              <span className="ml-2 text-xs font-bold text-gray-600 dark:text-gray-400">{formatValue(item.loanCRC)}</span>
+                          <div className="flex items-center gap-2">
+                              <div className="flex-1 min-w-0">
+                                  <div className="h-5 rounded-r-md transition-all duration-500 bg-emerald-500" style={{ width: `${Math.max((item.loanCRC / maxValue) * 100, 2)}%` }}></div>
+                              </div>
+                              <span className="w-16 shrink-0 text-xs font-bold text-gray-600 dark:text-gray-400 text-right">{formatValue(item.loanCRC)}</span>
                           </div>
                       )}
                   </div>
                 ) : (
-                   <div className="flex-1 flex flex-col space-y-1.5">
-                       <div className="flex items-center">
-                           <div className="h-4 rounded-r-md transition-all duration-500 bg-emerald-500" style={{ width: `${Math.max(((item.customerCare + item.ctvCare) / maxValue) * 100, 2)}%` }}></div>
-                           <span className="ml-2 text-[10px] font-bold text-gray-500 dark:text-gray-400">{item.customerCare + item.ctvCare} Care</span>
+                   <div className="flex-1 min-w-0 flex flex-col space-y-1.5">
+                       <div className="flex items-center gap-2">
+                           <div className="flex-1 min-w-0">
+                               <div className="h-4 rounded-r-md transition-all duration-500 bg-emerald-500" style={{ width: `${Math.max(((item.customerCare || 0) / maxValue) * 100, 2)}%` }}></div>
+                           </div>
+                           <span className="w-36 shrink-0 whitespace-nowrap text-[10px] font-bold text-gray-600 dark:text-gray-400">{item.customerCare || 0} Chăm sóc KH cũ</span>
                        </div>
-                       <div className="flex items-center">
-                           <div className="h-4 rounded-r-md transition-all duration-500 bg-blue-500" style={{ width: `${Math.max(((item.postSocial) / maxValue) * 100, 2)}%` }}></div>
-                           <span className="ml-2 text-[10px] font-bold text-gray-500 dark:text-gray-400">{item.postSocial} Online</span>
+                       <div className="flex items-center gap-2">
+                           <div className="flex-1 min-w-0">
+                               <div className="h-4 rounded-r-md transition-all duration-500 bg-blue-500" style={{ width: `${Math.max(((item.marketActivity || 0) / maxValue) * 100, 2)}%` }}></div>
+                           </div>
+                           <span className="w-36 shrink-0 whitespace-nowrap text-[10px] font-bold text-gray-600 dark:text-gray-400">{item.marketActivity || 0} ĐLK mới</span>
                        </div>
-                       <div className="flex items-center">
-                           <div className="h-4 rounded-r-md transition-all duration-500 bg-orange-500" style={{ width: `${Math.max((item.marketActivity / maxValue) * 100, 2)}%` }}></div>
-                           <span className="ml-2 text-[10px] font-bold text-gray-500 dark:text-gray-400">{item.marketActivity} Market</span>
+                       <div className="flex items-center gap-2">
+                           <div className="flex-1 min-w-0">
+                               <div className="h-4 rounded-r-md transition-all duration-500 bg-orange-500" style={{ width: `${Math.max(((item.newCtv || 0) / maxValue) * 100, 2)}%` }}></div>
+                           </div>
+                           <span className="w-36 shrink-0 whitespace-nowrap text-[10px] font-bold text-gray-600 dark:text-gray-400">{item.newCtv || 0} CTV mới</span>
                        </div>
-                       <div className="flex gap-2 mt-1 pl-1">
-                          {item.newCtv > 0 && <span className="text-[9px] bg-purple-100 text-purple-800 px-1.5 py-0.5 rounded font-bold">New CTV: {item.newCtv}</span>}
+                       <div className="flex items-center gap-2">
+                           <div className="flex-1 min-w-0">
+                               <div className="h-4 rounded-r-md transition-all duration-500 bg-purple-500" style={{ width: `${Math.max(((item.liveSessions || 0) / maxValue) * 100, 2)}%` }}></div>
+                           </div>
+                           <span className="w-36 shrink-0 whitespace-nowrap text-[10px] font-bold text-gray-600 dark:text-gray-400">{item.liveSessions || 0} Số phiên Live</span>
                        </div>
                    </div>
                 )}
@@ -382,12 +390,20 @@ const DashboardChartsComponent: React.FC<DashboardChartsProps> = ({ data, global
 
   const renderPieChart = () => {
       const getMetric = (item: any) => {
-          if (activeTab === 'financial') return item.totalVolume;
-          if (activeTab === 'apps') return item.appPL;
-          return (item.customerCare || 0) + (item.ctvCare || 0) + (item.postSocial || 0) + (item.marketActivity || 0) + (item.newCtv || 0) + (item.communityMembers || 0) + (item.adsCost || 0) + (item.liveSessions || 0) + (item.videoPosts || 0);
+          if (activeTab === 'financial') return item.totalVolume || 0;
+          if (activeTab === 'apps') return item.appPL || 0;
+          return (item.customerCare || 0) + (item.marketActivity || 0) + (item.newCtv || 0) + (item.liveSessions || 0);
       };
       
       const total = chartData.reduce((sum, item: any) => sum + getMetric(item), 0);
+      if (total <= 0) {
+        return (
+          <div className="h-full flex items-center justify-center text-gray-400 italic bg-gray-50 dark:bg-gray-700/50 rounded-xl border border-dashed border-gray-200 dark:border-gray-600">
+            Chưa có số liệu lớn hơn 0 để hiển thị biểu đồ tròn
+          </div>
+        );
+      }
+
       const sorted = [...chartData].sort((a: any, b: any) => getMetric(b) - getMetric(a));
       const topSlices = sorted.slice(0, 6);
       const othersValue = sorted.slice(6).reduce((sum, item: any) => sum + getMetric(item), 0);
@@ -419,7 +435,7 @@ const DashboardChartsComponent: React.FC<DashboardChartsProps> = ({ data, global
                       <div key={index} className="flex items-center">
                           <div className="w-3 h-3 rounded-full mr-2" style={{ backgroundColor: colors[index % colors.length] }}></div>
                           <span className="font-bold text-gray-700 dark:text-gray-300 mr-2">{item.key}:</span>
-                          <span className="text-gray-500 dark:text-gray-400">{((value/total)*100).toFixed(1)}%</span>
+                          <span className="text-gray-500 dark:text-gray-400">{((value / total) * 100).toFixed(1)}%</span>
                       </div>
                   )})}
               </div>
@@ -431,24 +447,31 @@ const DashboardChartsComponent: React.FC<DashboardChartsProps> = ({ data, global
     const itemWidth = 80; 
     const gap = 32; 
     const chartHeight = 300;
-    const totalWidth = chartData.length * (itemWidth + gap);
-    const points = chartData.map((d: any, i: number) => `${i * (itemWidth + gap) + (itemWidth / 2)},${chartHeight - (d.appPL / maxAppValue) * chartHeight}`).join(' ');
+    const totalWidth = Math.max(chartData.length * (itemWidth + gap), itemWidth);
+    const points = chartData.map((d: any, i: number) => {
+      const y = chartHeight - ((d.appPL || 0) / maxAppValue) * chartHeight;
+      return `${i * (itemWidth + gap) + (itemWidth / 2)},${Number.isFinite(y) ? y : chartHeight}`;
+    }).join(' ');
+
     return (
         <div className="relative h-full" style={{ width: `${totalWidth}px` }}>
             <svg className="absolute top-0 left-0 w-full h-[300px] z-10 pointer-events-none overflow-visible">
                 <polyline fill="none" stroke="#f97316" strokeWidth="3" points={points} className="drop-shadow-md" />
-                {chartData.map((d: any, i: number) => (
-                    <circle key={i} cx={i * (itemWidth + gap) + (itemWidth / 2)} cy={chartHeight - (d.appPL / maxAppValue) * chartHeight} r="5" fill="white" stroke="#f97316" strokeWidth="3" />
-                ))}
+                {chartData.map((d: any, i: number) => {
+                    const y = chartHeight - ((d.appPL || 0) / maxAppValue) * chartHeight;
+                    return (
+                      <circle key={i} cx={i * (itemWidth + gap) + (itemWidth / 2)} cy={Number.isFinite(y) ? y : chartHeight} r="5" fill="white" stroke="#f97316" strokeWidth="3" />
+                    );
+                })}
             </svg>
             <div className="h-full flex items-end">
                 {chartData.map((item: any) => (
                     <div key={item.key} className="flex flex-col items-center group relative" style={{ width: `${itemWidth}px`, marginRight: `${gap}px` }}>
                         <div className="flex items-end justify-center w-full h-[300px] relative">
-                            <div className="w-12 rounded-t-lg transition-all duration-500 relative shadow-sm bg-emerald-500/90 hover:bg-emerald-500" style={{ height: `${Math.max((item.totalVolume / maxValue) * 100, 2)}%` }}>
-                                <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 text-[10px] md:text-xs font-bold text-gray-700 dark:text-gray-200 whitespace-nowrap z-20">{formatValue(item.totalVolume)}</div>
+                            <div className="w-12 rounded-t-lg transition-all duration-500 relative shadow-sm bg-emerald-500/90 hover:bg-emerald-500" style={{ height: `${Math.max(((item.totalVolume || 0) / maxValue) * 100, 2)}%` }}>
+                                <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 text-[10px] md:text-xs font-bold text-gray-700 dark:text-gray-200 whitespace-nowrap z-20">{formatValue(item.totalVolume || 0)}</div>
                             </div>
-                            <div className="absolute left-1/2 -translate-x-1/2 bg-orange-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full z-20 shadow-sm" style={{ bottom: `${(item.appPL / maxAppValue) * 100}%`, marginBottom: '10px' }}>{item.appPL} App</div>
+                            <div className="absolute left-1/2 -translate-x-1/2 bg-orange-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full z-20 shadow-sm" style={{ bottom: `${((item.appPL || 0) / maxAppValue) * 100}%`, marginBottom: '10px' }}>{item.appPL || 0} App</div>
                         </div>
                         <div className="mt-4 text-xs font-bold text-gray-600 dark:text-gray-300 w-full truncate text-center cursor-default" title={item.key}>{item.key}</div>
                     </div>
@@ -526,7 +549,7 @@ const DashboardChartsComponent: React.FC<DashboardChartsProps> = ({ data, global
         )}
       </div>
       {viewType === 'chart' && (
-        <div className="flex justify-center space-x-6 mt-6 pt-4 border-t border-gray-100 dark:border-gray-700 text-sm text-gray-600 dark:text-gray-300 flex-wrap">
+        <div className="flex justify-center gap-4 mt-6 pt-4 border-t border-gray-100 dark:border-gray-700 text-sm text-gray-600 dark:text-gray-300 flex-wrap">
             {chartType !== 'combo' ? (
               <>
                 {activeTab !== 'activity' && (
@@ -537,10 +560,11 @@ const DashboardChartsComponent: React.FC<DashboardChartsProps> = ({ data, global
                 )}
                 {activeTab === 'apps' && chartType !== 'pie' && <div className="flex items-center"><div className="w-3 h-3 rounded-full mr-2 bg-emerald-500"></div><span className="font-medium">Loan CRC (Đã cấp)</span></div>}
                 {activeTab === 'activity' && chartType !== 'pie' && (
-                    <div className="flex items-center space-x-4">
-                        <div className="flex items-center"><div className="w-3 h-3 rounded-full mr-2 bg-emerald-500"></div><span className="font-medium">Chăm sóc (KH + CTV)</span></div>
-                        <div className="flex items-center"><div className="w-3 h-3 rounded-full mr-2 bg-blue-500"></div><span className="font-medium">Online (Social + Msg)</span></div>
-                        <div className="flex items-center"><div className="w-3 h-3 rounded-full mr-2 bg-orange-500"></div><span className="font-medium">Thị trường</span></div>
+                    <div className="flex items-center flex-wrap justify-center gap-4">
+                        <div className="flex items-center"><div className="w-3 h-3 rounded-full mr-2 bg-emerald-500"></div><span className="font-medium">Chăm sóc KH cũ trong tháng</span></div>
+                        <div className="flex items-center"><div className="w-3 h-3 rounded-full mr-2 bg-blue-500"></div><span className="font-medium">ĐLK mới trong tháng</span></div>
+                        <div className="flex items-center"><div className="w-3 h-3 rounded-full mr-2 bg-orange-500"></div><span className="font-medium">CTV mới trong tháng</span></div>
+                        <div className="flex items-center"><div className="w-3 h-3 rounded-full mr-2 bg-purple-500"></div><span className="font-medium">Số phiên Live trong tháng</span></div>
                     </div>
                 )}
               </>

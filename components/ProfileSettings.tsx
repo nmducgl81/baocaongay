@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { User } from '../types';
-import { X, Camera, Save, RefreshCw, User as UserIcon } from 'lucide-react';
+import { X, Upload, Save, RefreshCw, User as UserIcon } from 'lucide-react';
 
 interface ProfileSettingsProps {
   currentUser: User;
@@ -63,6 +63,7 @@ export const ProfileSettings: React.FC<ProfileSettingsProps> = ({ currentUser, o
         alert("Lỗi xử lý ảnh.");
     } finally {
         setIsProcessing(false);
+        if (fileInputRef.current) fileInputRef.current.value = '';
     }
   };
 
@@ -92,7 +93,7 @@ export const ProfileSettings: React.FC<ProfileSettingsProps> = ({ currentUser, o
                     ) : avatarPreview ? (
                         <img src={avatarPreview} alt="Avatar" className="w-full h-full object-cover" />
                     ) : (
-                        <span className="text-4xl font-bold text-gray-300">{currentUser.name.charAt(0)}</span>
+                        <span className="text-4xl font-bold text-gray-300">{(currentUser.name || '?').charAt(0)}</span>
                     )}
                 </div>
                 
@@ -106,9 +107,10 @@ export const ProfileSettings: React.FC<ProfileSettingsProps> = ({ currentUser, o
                 
                 <button 
                     onClick={() => fileInputRef.current?.click()}
+                    title="Tải ảnh lên"
                     className="absolute bottom-0 right-0 bg-emerald-600 text-white p-2.5 rounded-full shadow-lg border-2 border-white hover:bg-emerald-700 transition-transform hover:scale-110 active:scale-95"
                 >
-                    <Camera size={18} />
+                    <Upload size={18} />
                 </button>
             </div>
 
