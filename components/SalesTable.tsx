@@ -42,8 +42,6 @@ export const SalesTable: React.FC<SalesTableProps> = ({
         approval: true,
         directApp: true,
         directLoan: true,
-        directBanca: true,
-        directRol: true,
         customerCare: true,
         marketActivity: true,
         newCtv: true,
@@ -213,11 +211,7 @@ export const SalesTable: React.FC<SalesTableProps> = ({
   }, [displayRecords, isMissingView]);
 
   const handleExportExcel = () => {
-    const exportData = displayRecords.map((record, index) => {
-        const rolValue = (record.directVolume || 0) > 0 ? ((record.directBanca || 0) / record.directVolume) * 100 : 0;
-        const rolDisplay = rolValue.toFixed(1) + '%';
-        
-        return {
+    const exportData = displayRecords.map((record, index) => ({
             'STT': index + 1,
             'Tên': record.name || '',
             'Mã DSA': record.dsaCode !== 'SUMMARY' ? (record.dsaCode || '') : '',
@@ -225,14 +219,11 @@ export const SalesTable: React.FC<SalesTableProps> = ({
             'Khu Vực (SM)': record.smName || '',
             'APP': record.directApp || 0,
             'LOAN': record.directLoan || 0,
-            'Banca': record.directBanca || 0,
-            'Rol (%)': rolDisplay,
             'CHĂM SÓC KH CŨ TRONG THÁNG': record.customerCare || 0,
             'ĐLK MỚI TRONG THÁNG': record.marketActivity || 0,
             'CTV MỚI TRONG THÁNG': record.newCtv || 0,
             'SỐ PHIÊN LIVE TRONG THÁNG': record.liveSessions || 0
-        };
-    });
+    }));
 
     const ws = XLSX.utils.json_to_sheet(exportData);
     const wb = XLSX.utils.book_new();
@@ -343,8 +334,6 @@ export const SalesTable: React.FC<SalesTableProps> = ({
                                         <div className="text-xs font-bold text-blue-600 uppercase mb-2 px-2">Sản phẩm</div>
                                         <label className="flex items-center px-2 py-1.5 hover:bg-gray-50 rounded cursor-pointer"><input type="checkbox" checked={visibleColumns.directApp} onChange={() => toggleColumn('directApp')} className="mr-3"/><span>APP</span></label>
                                         <label className="flex items-center px-2 py-1.5 hover:bg-gray-50 rounded cursor-pointer"><input type="checkbox" checked={visibleColumns.directLoan} onChange={() => toggleColumn('directLoan')} className="mr-3"/><span>LOAN</span></label>
-                                        <label className="flex items-center px-2 py-1.5 hover:bg-gray-50 rounded cursor-pointer"><input type="checkbox" checked={visibleColumns.directBanca} onChange={() => toggleColumn('directBanca')} className="mr-3"/><span>Banca</span></label>
-                                        <label className="flex items-center px-2 py-1.5 hover:bg-gray-50 rounded cursor-pointer"><input type="checkbox" checked={visibleColumns.directRol} onChange={() => toggleColumn('directRol')} className="mr-3"/><span>Rol (%)</span></label>
                                     </div>
                                     <div className="mb-3">
                                         <div className="text-xs font-bold text-amber-600 uppercase mb-2 px-2">Hoạt động</div>
@@ -402,8 +391,6 @@ export const SalesTable: React.FC<SalesTableProps> = ({
                     <>
                         {visibleColumns.directApp && <th className="border border-gray-300 p-2 bg-emerald-50 text-gray-800 min-w-[60px]">APP</th>}
                         {visibleColumns.directLoan && <th className="border border-gray-300 p-2 bg-emerald-50 text-gray-800 min-w-[60px]">LOAN</th>}
-                        {visibleColumns.directBanca && <th className="border border-gray-300 p-2 bg-emerald-50 text-gray-800 min-w-[90px]">Banca</th>}
-                        {visibleColumns.directRol && <th className="border border-gray-300 p-2 bg-emerald-50 text-gray-800 min-w-[50px]"><div>Rol</div><div>(%)</div></th>}
                         
                         {visibleColumns.customerCare && (
                             <th className="border border-gray-300 p-2 bg-amber-50 text-amber-900 min-w-[115px]">
@@ -443,7 +430,6 @@ export const SalesTable: React.FC<SalesTableProps> = ({
                           <td className="border p-2"><div className="h-4 bg-gray-200 rounded w-full"></div></td>
                           {visibleColumns.directApp && <td className="border p-2"><div className="h-4 bg-gray-100 rounded w-full"></div></td>}
                           {visibleColumns.directLoan && <td className="border p-2"><div className="h-4 bg-gray-100 rounded w-full"></div></td>}
-                          {visibleColumns.directBanca && <td className="border p-2"><div className="h-4 bg-gray-100 rounded w-full"></div></td>}
                           <td colSpan={10} className="border p-2"></td>
                       </tr>
                   ))
@@ -469,10 +455,6 @@ export const SalesTable: React.FC<SalesTableProps> = ({
 
                     {visibleColumns.directApp && <td className="border border-gray-300 dark:border-gray-600 p-2 text-center text-emerald-800 dark:text-emerald-300 tabular-nums">{totalSummary.directApp}</td>}
                     {visibleColumns.directLoan && <td className="border border-gray-300 dark:border-gray-600 p-2 text-center text-red-700 dark:text-red-300 tabular-nums">{totalSummary.directLoan}</td>}
-                    {visibleColumns.directBanca && <td className="border border-gray-300 dark:border-gray-600 p-2 text-right text-blue-800 dark:text-blue-300 tabular-nums">{formatCurrency(totalSummary.directBanca)}</td>}
-                    {visibleColumns.directRol && <td className="border border-gray-300 dark:border-gray-600 p-2 text-center text-purple-800 dark:text-purple-300 tabular-nums">
-                        {totalSummary.directVolume > 0 ? ((totalSummary.directBanca / totalSummary.directVolume) * 100).toFixed(1) + '%' : '0%'}
-                    </td>}
                     
                     {visibleColumns.customerCare && <td className="border border-gray-300 dark:border-gray-600 p-2 text-center tabular-nums">{totalSummary.customerCare}</td>}
                     {visibleColumns.marketActivity && <td className="border border-gray-300 dark:border-gray-600 p-2 text-center tabular-nums">{totalSummary.marketActivity}</td>}
@@ -483,8 +465,6 @@ export const SalesTable: React.FC<SalesTableProps> = ({
 
               {displayRecords.length > 0 && !isLoading ? (
                 displayRecords.map((row, index) => {
-                  const rolValue = (row.directVolume || 0) > 0 ? ((row.directBanca || 0) / row.directVolume) * 100 : 0;
-                  const rolDisplay = rolValue.toFixed(1) + '%';
                   const childIds = Array.isArray((row as any)._childIds) ? (row as any)._childIds : [];
                   
                   if (isMissingView) {
@@ -565,8 +545,6 @@ export const SalesTable: React.FC<SalesTableProps> = ({
 
                       {visibleColumns.directApp && <td className="border border-gray-300 dark:border-gray-600 p-2 text-center tabular-nums">{row.directApp || 0}</td>}
                       {visibleColumns.directLoan && <td className="border border-gray-300 dark:border-gray-600 p-2 text-center text-red-600 font-medium tabular-nums">{row.directLoan || 0}</td>}
-                      {visibleColumns.directBanca && <td className="border border-gray-300 dark:border-gray-600 p-2 text-right text-emerald-600 tabular-nums">{formatCurrency(row.directBanca || 0)}</td>}
-                      {visibleColumns.directRol && <td className="border border-gray-300 dark:border-gray-600 p-2 text-center font-bold text-blue-600 tabular-nums">{rolDisplay}</td>}
                       
                       {visibleColumns.customerCare && <td className="border border-gray-300 dark:border-gray-600 p-2 text-center tabular-nums">{row.customerCare || 0}</td>}
                       {visibleColumns.marketActivity && <td className="border border-gray-300 dark:border-gray-600 p-2 text-center tabular-nums">{row.marketActivity || 0}</td>}

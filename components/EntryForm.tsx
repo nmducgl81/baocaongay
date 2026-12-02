@@ -206,28 +206,6 @@ export const EntryForm: React.FC<EntryFormProps> = ({ onClose, onSave, currentUs
     }
   };
 
-  const handleCurrencyChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = e.target;
-    const rawValue = value.replace(/\./g, '');
-    if (/^\d*$/.test(rawValue)) {
-      setFormData(prev => ({ ...prev, [name]: Number(rawValue) }));
-    }
-  };
-
-  const handleAddZeros = (name: string, count: number) => {
-    const currentValue = formData[name as keyof SalesRecord] as number;
-    if (!currentValue) return; 
-    const currentString = currentValue.toString();
-    if (currentString.length + count > 15) return;
-    const newValue = Number(currentString + '0'.repeat(count));
-    setFormData(prev => ({ ...prev, [name]: newValue }));
-  };
-
-  const formatValue = (val: number | undefined) => {
-    if (val === undefined || val === null || isNaN(val)) return '0';
-    return new Intl.NumberFormat('vi-VN').format(val);
-  };
-
   const toSafeNonNegative = (val: unknown) => {
     const n = Number(val);
     return Number.isFinite(n) && n > 0 ? n : 0;
@@ -310,24 +288,6 @@ export const EntryForm: React.FC<EntryFormProps> = ({ onClose, onSave, currentUs
 
   const modeHeaderBg = isEditing ? (isDSALogin ? 'bg-orange-600' : 'bg-blue-600') : 'bg-emerald-600';
   const modeTitle = isEditing ? 'Cập Nhật Số Liệu' : 'Báo Cáo Mới';
-
-  const CurrencyInputWithShortcuts = ({ 
-    label, name, value, colorClass, focusClass 
-  }: { 
-    label: string, name: string, value: number | undefined, colorClass: string, focusClass: string 
-  }) => (
-    <div className={`p-2 rounded border shadow-sm ${colorClass}`}>
-      <label className={`block text-xs font-bold ${colorClass.replace('bg-', 'text-').replace('-50', '-800')}`}>{label}</label>
-      <input 
-        type="text" name={name} value={formatValue(value)} onChange={handleCurrencyChange} 
-        className={`mt-1 block w-full rounded-md border p-2 bg-white font-bold ${focusClass} ${colorClass.replace('bg-', 'text-').replace('-50', '-900').replace('border-', 'border-')}`} 
-      />
-      <div className="flex justify-end gap-2 mt-1.5">
-         <button type="button" onClick={() => handleAddZeros(name, 3)} className="px-2 py-0.5 text-[10px] font-bold bg-white border border-gray-200 rounded text-gray-600 hover:bg-gray-100 hover:text-gray-900 transition-colors shadow-sm">+000</button>
-         <button type="button" onClick={() => handleAddZeros(name, 6)} className="px-2 py-0.5 text-[10px] font-bold bg-white border border-gray-200 rounded text-gray-600 hover:bg-gray-100 hover:text-gray-900 transition-colors shadow-sm">+000.000</button>
-      </div>
-    </div>
-  );
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 z-50 flex justify-end">
@@ -420,9 +380,6 @@ export const EntryForm: React.FC<EntryFormProps> = ({ onClose, onSave, currentUs
               <div className="bg-emerald-50 p-2 rounded border border-emerald-100 shadow-sm">
                 <label className="block text-xs font-bold text-emerald-800">LOAN</label>
                 <input type="number" min={0} placeholder="0" name="directLoan" value={formData.directLoan ?? ''} onChange={handleChange} className="mt-1 block w-full rounded-md border-emerald-200 border p-2 bg-white focus:border-emerald-500 focus:ring-emerald-500" />
-              </div>
-              <div className="col-span-2">
-                <CurrencyInputWithShortcuts label="Banca (VND)" name="directBanca" value={formData.directBanca} colorClass="bg-teal-50 border-teal-100" focusClass="focus:border-teal-500 focus:ring-teal-500" />
               </div>
             </div>
           </div>

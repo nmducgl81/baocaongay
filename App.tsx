@@ -135,7 +135,7 @@ const App: React.FC = () => {
     if (filteredData.length === 0) { alert("Không có dữ liệu!"); return; }
     const headers = [
       "ID", "DSA Code", "Họ Tên", "DSS", "SM", "Ngày", "Trạng Thái", "Duyệt",
-      "APP", "LOAN", "Banca",
+      "APP", "LOAN",
       "CHĂM SÓC KH CŨ TRONG THÁNG", "ĐLK MỚI TRONG THÁNG", "CTV MỚI TRONG THÁNG", "SỐ PHIÊN LIVE TRONG THÁNG"
     ];
     const escapeCsv = (val: unknown) => `"${String(val ?? '').replace(/"/g, '""')}"`;
@@ -152,7 +152,6 @@ const App: React.FC = () => {
         r.approvalStatus || '',
         r.directApp || 0,
         r.directLoan || 0,
-        r.directBanca || 0,
         r.customerCare || 0,
         r.marketActivity || 0,
         r.newCtv || 0,

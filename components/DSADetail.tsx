@@ -299,7 +299,6 @@ export const DSADetail: React.FC<DSADetailProps> = ({ dsaCode, data, onBack, cur
                     <tr>
                     <th className="px-4 py-3 whitespace-nowrap">Ngày</th>
                     <th className="px-4 py-3 text-center bg-blue-50 text-blue-800"><div>APP /</div><div>LOAN</div></th>
-                    <th className="px-4 py-3 text-center bg-emerald-50 text-emerald-800">Banca</th>
                     <th className="px-4 py-3 text-center bg-red-50 text-red-800"><div>App/Loan</div><div>CRC</div></th>
                     <th className="px-4 py-3 text-center bg-purple-50 text-purple-800"><div>App/Loan</div><div>FEOL</div></th>
                     <th className="px-4 py-3 text-center bg-amber-50 text-amber-900"><div>Chăm sóc KH cũ</div><div>trong tháng</div></th>
@@ -319,9 +318,6 @@ export const DSADetail: React.FC<DSADetailProps> = ({ dsaCode, data, onBack, cur
                             <tr key={r.id} className="hover:bg-gray-50 transition-colors">
                                 <td className="px-4 py-2 whitespace-nowrap font-medium text-gray-900">{r.reportDate}</td>
                                 <td className="px-4 py-2 text-center bg-blue-50/30"><span className="text-gray-500">{r.directApp || 0}</span> / <span className="font-bold text-blue-700">{r.directLoan || 0}</span></td>
-                                <td className="px-4 py-2 text-right font-medium text-emerald-600 bg-emerald-50/30">
-                                    {new Intl.NumberFormat('vi-VN').format(r.directBanca || 0)}
-                                </td>
                                 <td className="px-4 py-2 text-center bg-red-50/30"><span className="text-gray-500">{r.directAppCRC || 0}</span> / <span className="font-bold text-red-700">{r.directLoanCRC || 0}</span></td>
                                 <td className="px-4 py-2 text-center bg-purple-50/30"><span className="text-gray-500">{r.directAppFEOL || 0}</span> / <span className="font-bold text-purple-700">{r.directLoanFEOL || 0}</span></td>
                                 <td className="px-4 py-2 text-center">{r.customerCare || 0}</td>
@@ -356,7 +352,7 @@ export const DSADetail: React.FC<DSADetailProps> = ({ dsaCode, data, onBack, cur
                         );
                         })
                     ) : (
-                        <tr><td colSpan={11} className="text-center p-8 italic text-gray-400">Không có dữ liệu trong khoảng thời gian này</td></tr>
+                        <tr><td colSpan={10} className="text-center p-8 italic text-gray-400">Không có dữ liệu trong khoảng thời gian này</td></tr>
                     )}
                 </tbody>
                 {filteredRecords.length > 0 && (
@@ -364,7 +360,6 @@ export const DSADetail: React.FC<DSADetailProps> = ({ dsaCode, data, onBack, cur
                         <tr className="font-bold text-emerald-900 text-xs md:text-sm">
                             <td className="px-4 py-3 whitespace-nowrap bg-emerald-100">TỔNG CỘNG</td>
                             <td className="px-4 py-3 text-center text-blue-800">{subtotal.apps} / {subtotal.loans}</td>
-                            <td className="px-4 py-3 text-right">{new Intl.NumberFormat('vi-VN').format(subtotal.banca)}</td>
                             <td className="px-4 py-3 text-center text-red-800">{subtotal.appCRC} / {subtotal.loanCRC}</td>
                             <td className="px-4 py-3 text-center text-purple-800">{subtotal.appFEOL} / {subtotal.loanFEOL}</td>
                             <td className="px-4 py-3 text-center">{subtotal.customerCare}</td>
