@@ -388,19 +388,19 @@ export const EntryForm: React.FC<EntryFormProps> = ({ onClose, onSave, currentUs
             <h3 className="text-sm font-bold text-amber-700 uppercase border-b border-amber-200 pb-1">Hoạt động phát triển</h3>
             <div className="grid grid-cols-2 gap-4">
               <div className="bg-amber-50 p-2 rounded border border-amber-100 shadow-sm">
-                 <label className="block text-xs font-bold text-amber-800">Chăm sóc KH cũ trong tháng</label>
+                 <label className="block text-xs font-bold text-amber-800">Chăm sóc KH cũ trong ngày</label>
                  <input type="number" min={0} placeholder="0" name="customerCare" value={formData.customerCare ?? ''} onChange={handleChange} className="mt-1 block w-full rounded-md border-amber-200 border p-2 bg-white focus:border-amber-500 focus:ring-amber-500" />
               </div>
               <div className="bg-amber-50 p-2 rounded border border-amber-100 shadow-sm">
-                 <label className="block text-xs font-bold text-amber-800">ĐLK mới trong tháng</label>
+                 <label className="block text-xs font-bold text-amber-800">ĐLK mới trong ngày</label>
                  <input type="number" min={0} placeholder="0" name="marketActivity" value={formData.marketActivity ?? ''} onChange={handleChange} className="mt-1 block w-full rounded-md border-amber-200 border p-2 bg-white focus:border-amber-500 focus:ring-amber-500" />
               </div>
               <div className="bg-amber-50 p-2 rounded border border-amber-100 shadow-sm">
-                 <label className="block text-xs font-bold text-amber-800">CTV mới trong tháng</label>
+                 <label className="block text-xs font-bold text-amber-800">CTV mới trong ngày</label>
                  <input type="number" min={0} placeholder="0" name="newCtv" value={formData.newCtv ?? ''} onChange={handleChange} className="mt-1 block w-full rounded-md border-amber-200 border p-2 bg-white focus:border-amber-500 focus:ring-amber-500" />
               </div>
               <div className="bg-emerald-50 p-2 rounded border border-emerald-100 shadow-sm">
-                 <label className="block text-xs font-bold text-emerald-800">Số phiên Live trong tháng</label>
+                 <label className="block text-xs font-bold text-emerald-800">Số phiên Live trong ngày</label>
                  <input type="number" min={0} placeholder="0" name="liveSessions" value={formData.liveSessions ?? ''} onChange={handleChange} className="mt-1 block w-full rounded-md border-emerald-200 border p-2 bg-white focus:border-emerald-500 focus:ring-emerald-500" />
               </div>
             </div>

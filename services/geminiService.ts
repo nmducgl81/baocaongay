@@ -22,10 +22,10 @@ export const createChatSession = async (data: SalesRecord[]) => {
       loan: d.directLoan || 0,
       banca: d.directBanca || 0,
       activity: {
-        chamSocKhCuTrongThang: d.customerCare || 0,
-        dlkMoiTrongThang: d.marketActivity || 0,
-        ctvMoiTrongThang: d.newCtv || 0,
-        soPhienLiveTrongThang: d.liveSessions || 0
+        chamSocKhCuTrongNgay: d.customerCare || 0,
+        dlkMoiTrongNgay: d.marketActivity || 0,
+        ctvMoiTrongNgay: d.newCtv || 0,
+        soPhienLiveTrongNgay: d.liveSessions || 0
       }
     })), null, 2);
 

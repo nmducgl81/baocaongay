@@ -219,10 +219,10 @@ export const SalesTable: React.FC<SalesTableProps> = ({
             'Khu Vực (SM)': record.smName || '',
             'APP': record.directApp || 0,
             'LOAN': record.directLoan || 0,
-            'CHĂM SÓC KH CŨ TRONG THÁNG': record.customerCare || 0,
-            'ĐLK MỚI TRONG THÁNG': record.marketActivity || 0,
-            'CTV MỚI TRONG THÁNG': record.newCtv || 0,
-            'SỐ PHIÊN LIVE TRONG THÁNG': record.liveSessions || 0
+            'CHĂM SÓC KH CŨ TRONG NGÀY': record.customerCare || 0,
+            'ĐLK MỚI TRONG NGÀY': record.marketActivity || 0,
+            'CTV MỚI TRONG NGÀY': record.newCtv || 0,
+            'SỐ PHIÊN LIVE TRONG NGÀY': record.liveSessions || 0
     }));
 
     const ws = XLSX.utils.json_to_sheet(exportData);
@@ -337,10 +337,10 @@ export const SalesTable: React.FC<SalesTableProps> = ({
                                     </div>
                                     <div className="mb-3">
                                         <div className="text-xs font-bold text-amber-600 uppercase mb-2 px-2">Hoạt động</div>
-                                        <label className="flex items-center px-2 py-1.5 hover:bg-gray-50 rounded cursor-pointer"><input type="checkbox" checked={visibleColumns.customerCare} onChange={() => toggleColumn('customerCare')} className="mr-3"/><span>Chăm sóc KH cũ trong tháng</span></label>
-                                        <label className="flex items-center px-2 py-1.5 hover:bg-gray-50 rounded cursor-pointer"><input type="checkbox" checked={visibleColumns.marketActivity} onChange={() => toggleColumn('marketActivity')} className="mr-3"/><span>ĐLK mới trong tháng</span></label>
-                                        <label className="flex items-center px-2 py-1.5 hover:bg-gray-50 rounded cursor-pointer"><input type="checkbox" checked={visibleColumns.newCtv} onChange={() => toggleColumn('newCtv')} className="mr-3"/><span>CTV mới trong tháng</span></label>
-                                        <label className="flex items-center px-2 py-1.5 hover:bg-emerald-50 rounded cursor-pointer"><input type="checkbox" checked={visibleColumns.liveSessions} onChange={() => toggleColumn('liveSessions')} className="mr-3 accent-emerald-600"/><span className="text-emerald-700 font-medium">Số phiên Live trong tháng</span></label>
+                                        <label className="flex items-center px-2 py-1.5 hover:bg-gray-50 rounded cursor-pointer"><input type="checkbox" checked={visibleColumns.customerCare} onChange={() => toggleColumn('customerCare')} className="mr-3"/><span>Chăm sóc KH cũ trong ngày</span></label>
+                                        <label className="flex items-center px-2 py-1.5 hover:bg-gray-50 rounded cursor-pointer"><input type="checkbox" checked={visibleColumns.marketActivity} onChange={() => toggleColumn('marketActivity')} className="mr-3"/><span>ĐLK mới trong ngày</span></label>
+                                        <label className="flex items-center px-2 py-1.5 hover:bg-gray-50 rounded cursor-pointer"><input type="checkbox" checked={visibleColumns.newCtv} onChange={() => toggleColumn('newCtv')} className="mr-3"/><span>CTV mới trong ngày</span></label>
+                                        <label className="flex items-center px-2 py-1.5 hover:bg-emerald-50 rounded cursor-pointer"><input type="checkbox" checked={visibleColumns.liveSessions} onChange={() => toggleColumn('liveSessions')} className="mr-3 accent-emerald-600"/><span className="text-emerald-700 font-medium">Số phiên Live trong ngày</span></label>
                                     </div>
                                 </div>
                             </div>
@@ -395,25 +395,25 @@ export const SalesTable: React.FC<SalesTableProps> = ({
                         {visibleColumns.customerCare && (
                             <th className="border border-gray-300 p-2 bg-amber-50 text-amber-900 min-w-[115px]">
                                 <div>Chăm sóc KH cũ</div>
-                                <div>trong tháng</div>
+                                <div>trong ngày</div>
                             </th>
                         )}
                         {visibleColumns.marketActivity && (
                             <th className="border border-gray-300 p-2 bg-amber-50 text-amber-900 min-w-[100px]">
                                 <div>ĐLK mới</div>
-                                <div>trong tháng</div>
+                                <div>trong ngày</div>
                             </th>
                         )}
                         {visibleColumns.newCtv && (
                             <th className="border border-gray-300 p-2 bg-amber-50 text-amber-900 min-w-[100px]">
                                 <div>CTV mới</div>
-                                <div>trong tháng</div>
+                                <div>trong ngày</div>
                             </th>
                         )}
                         {visibleColumns.liveSessions && (
                             <th className="border border-gray-300 p-2 bg-emerald-50 text-emerald-900 min-w-[110px]">
                                 <div>Số phiên Live</div>
-                                <div>trong tháng</div>
+                                <div>trong ngày</div>
                             </th>
                         )}
                     </>

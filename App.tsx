@@ -136,7 +136,7 @@ const App: React.FC = () => {
     const headers = [
       "ID", "DSA Code", "Họ Tên", "DSS", "SM", "Ngày", "Trạng Thái", "Duyệt",
       "APP", "LOAN",
-      "CHĂM SÓC KH CŨ TRONG THÁNG", "ĐLK MỚI TRONG THÁNG", "CTV MỚI TRONG THÁNG", "SỐ PHIÊN LIVE TRONG THÁNG"
+      "CHĂM SÓC KH CŨ TRONG NGÀY", "ĐLK MỚI TRONG NGÀY", "CTV MỚI TRONG NGÀY", "SỐ PHIÊN LIVE TRONG NGÀY"
     ];
     const escapeCsv = (val: unknown) => `"${String(val ?? '').replace(/"/g, '""')}"`;
     const csvRows = [

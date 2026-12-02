@@ -301,10 +301,10 @@ export const DSADetail: React.FC<DSADetailProps> = ({ dsaCode, data, onBack, cur
                     <th className="px-4 py-3 text-center bg-blue-50 text-blue-800"><div>APP /</div><div>LOAN</div></th>
                     <th className="px-4 py-3 text-center bg-red-50 text-red-800"><div>App/Loan</div><div>CRC</div></th>
                     <th className="px-4 py-3 text-center bg-purple-50 text-purple-800"><div>App/Loan</div><div>FEOL</div></th>
-                    <th className="px-4 py-3 text-center bg-amber-50 text-amber-900"><div>Chăm sóc KH cũ</div><div>trong tháng</div></th>
-                    <th className="px-4 py-3 text-center bg-amber-50 text-amber-900"><div>ĐLK mới</div><div>trong tháng</div></th>
-                    <th className="px-4 py-3 text-center bg-amber-50 text-amber-900"><div>CTV mới</div><div>trong tháng</div></th>
-                    <th className="px-4 py-3 text-center bg-emerald-50 text-emerald-900"><div>Số phiên Live</div><div>trong tháng</div></th>
+                    <th className="px-4 py-3 text-center bg-amber-50 text-amber-900"><div>Chăm sóc KH cũ</div><div>trong ngày</div></th>
+                    <th className="px-4 py-3 text-center bg-amber-50 text-amber-900"><div>ĐLK mới</div><div>trong ngày</div></th>
+                    <th className="px-4 py-3 text-center bg-amber-50 text-amber-900"><div>CTV mới</div><div>trong ngày</div></th>
+                    <th className="px-4 py-3 text-center bg-emerald-50 text-emerald-900"><div>Số phiên Live</div><div>trong ngày</div></th>
                     <th className="px-4 py-3 text-center"><div>Trạng</div><div>thái</div></th>
                     <th className="px-4 py-3 text-center bg-gray-200"><div>Thao</div><div>tác</div></th>
                     </tr>

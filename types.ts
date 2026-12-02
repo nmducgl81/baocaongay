@@ -43,11 +43,11 @@ export interface SalesRecord {
   onlineApp: number;
   onlineVolume: number;
 
-  // Orange Section: Activity (4 active monthly columns)
-  customerCare: number; // CHĂM SÓC KH CŨ TRONG THÁNG
-  marketActivity: number; // ĐLK MỚI TRONG THÁNG
-  newCtv: number; // CTV MỚI TRONG THÁNG
-  liveSessions?: number; // SỐ PHIÊN LIVE TRONG THÁNG
+  // Orange Section: Activity (4 active daily columns)
+  customerCare: number; // CHĂM SÓC KH CŨ TRONG NGÀY
+  marketActivity: number; // ĐLK MỚI TRONG NGÀY
+  newCtv: number; // CTV MỚI TRONG NGÀY
+  liveSessions?: number; // SỐ PHIÊN LIVE TRONG NGÀY
 
   // Legacy optional activity fields kept for Firestore backward compatibility
   postSocial?: number;

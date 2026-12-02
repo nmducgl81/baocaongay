@@ -561,10 +561,10 @@ const DashboardChartsComponent: React.FC<DashboardChartsProps> = ({ data, global
                 {activeTab === 'apps' && chartType !== 'pie' && <div className="flex items-center"><div className="w-3 h-3 rounded-full mr-2 bg-emerald-500"></div><span className="font-medium">Loan CRC (Đã cấp)</span></div>}
                 {activeTab === 'activity' && chartType !== 'pie' && (
                     <div className="flex items-center flex-wrap justify-center gap-4">
-                        <div className="flex items-center"><div className="w-3 h-3 rounded-full mr-2 bg-emerald-500"></div><span className="font-medium">Chăm sóc KH cũ trong tháng</span></div>
-                        <div className="flex items-center"><div className="w-3 h-3 rounded-full mr-2 bg-blue-500"></div><span className="font-medium">ĐLK mới trong tháng</span></div>
-                        <div className="flex items-center"><div className="w-3 h-3 rounded-full mr-2 bg-orange-500"></div><span className="font-medium">CTV mới trong tháng</span></div>
-                        <div className="flex items-center"><div className="w-3 h-3 rounded-full mr-2 bg-purple-500"></div><span className="font-medium">Số phiên Live trong tháng</span></div>
+                        <div className="flex items-center"><div className="w-3 h-3 rounded-full mr-2 bg-emerald-500"></div><span className="font-medium">Chăm sóc KH cũ trong ngày</span></div>
+                        <div className="flex items-center"><div className="w-3 h-3 rounded-full mr-2 bg-blue-500"></div><span className="font-medium">ĐLK mới trong ngày</span></div>
+                        <div className="flex items-center"><div className="w-3 h-3 rounded-full mr-2 bg-orange-500"></div><span className="font-medium">CTV mới trong ngày</span></div>
+                        <div className="flex items-center"><div className="w-3 h-3 rounded-full mr-2 bg-purple-500"></div><span className="font-medium">Số phiên Live trong ngày</span></div>
                     </div>
                 )}
               </>
